@@ -601,19 +601,36 @@ def _parse_bapanas_rows(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]
         30: (1.0, "Bawang Merah"),
         32: (0.5, "Cabai Merah Keriting"),
     }
+    flour_rows = [
+        r for r in rows
+        if "tepung terigu" in str(r.get("name") or "").lower()
+        and float(r.get("today") or r.get("yesterday") or 0) > 0
+    ]
+    flour_qty_each = round(1.5 / len(flour_rows), 2) if flour_rows else 0.0
+
     items: List[Dict[str, Any]] = []
+    seen_ids = set()
     raw_sum = 0.0
     price_date: Optional[str] = None
     for row in rows:
         cid = row.get("id")
-        if cid not in basket_spec:
+        if cid is None or cid in seen_ids:
+            continue
+        name_lower = str(row.get("name") or "").lower()
+        if cid in basket_spec:
+            qty, label = basket_spec[cid]
+        elif "tepung terigu" in name_lower and flour_qty_each > 0:
+            qty, label = flour_qty_each, str(row.get("name") or "Tepung Terigu")
+        elif "kedelai" in name_lower:
+            qty, label = 1.5, str(row.get("name") or "Kedelai Biji Kering")
+        else:
             continue
         price = float(row.get("today") or row.get("yesterday") or 0)
         if price <= 0:
             continue
+        seen_ids.add(cid)
         if not price_date and row.get("yesterday_date"):
             price_date = str(row.get("yesterday_date"))
-        qty, label = basket_spec[cid]
         spend = round(price * qty)
         raw_sum += spend
         items.append(
