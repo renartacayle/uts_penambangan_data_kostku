@@ -603,7 +603,7 @@ def _parse_bapanas_rows(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]
     }
     flour_rows = [
         r for r in rows
-        if "tepung terigu" in str(r.get("name") or "").lower()
+        if "tepung" in str(r.get("name") or "").lower()
         and float(r.get("today") or r.get("yesterday") or 0) > 0
     ]
     flour_qty_each = round(1.5 / len(flour_rows), 2) if flour_rows else 0.0
@@ -619,8 +619,8 @@ def _parse_bapanas_rows(rows: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]
         name_lower = str(row.get("name") or "").lower()
         if cid in basket_spec:
             qty, label = basket_spec[cid]
-        elif "tepung terigu" in name_lower and flour_qty_each > 0:
-            qty, label = flour_qty_each, str(row.get("name") or "Tepung Terigu")
+        elif "tepung" in name_lower and flour_qty_each > 0:
+            qty, label = flour_qty_each, str(row.get("name") or "Tepung")
         elif "kedelai" in name_lower:
             qty, label = 1.5, str(row.get("name") or "Kedelai Biji Kering")
         else:

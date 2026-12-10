@@ -284,11 +284,11 @@ def build_pdf() -> None:
     story.append(Paragraph("BAB 2 · CARA KERJA AI: INPUT, PREPROCESSING, TRAINING, THINKING & OUTPUT", style_h2))
     ai_flow_rows = [
         ["Tahap Siklus AI", "Mekanisme & Spesifikasi Teknis Terverifikasi"],
-        ["1. Input Multi-Sumber (36 Kolom)", "Menggabungkan DB operasional KostKu (sewa, deposit, DPD, riwayat telat, SmartLock 30h, komplain, kantin), profil & koordinat Maps (17 kota Kepgub UMK 2026), telemetri live (Yahoo/ECB USD-IDR/IHSG/DXY, Bapanas RI 7 pangan, Open-Meteo Suhu & RH, World Bank CPI), dan regulasi PLN Permen ESDM 7/2024."],
-        ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) hingga 58 fitur tanpa target leakage."],
-        ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris (25,52% default, 8% tail-stress makro, 6% ekor sewa) -> 3-Fold OOF training (XGBoost Env 0,25 + Fin 0,75 -> Meta-RF; Cold-Start Platt Monotonic) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start trees)."],
-        ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori (Composite Meta 45,00% + Tagihan/Kontrak 42,78% + IoT 7,47% + Makro/Pangan 4,75%) atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, dan feedback outcome nyata."],
-        ["5. UX Dashboard Live (riuph.me)", "12 field operasional KostKu terbuka untuk input manual, 7 telemetri API live (FX/IHSG/Bapanas/Cuaca/UMK) terkunci Read-Only, kalkulasi eksplisit via tombol Calculate dengan animasi loading bertahap adaptif kecepatan WiFi/jaringan (5,5–18,0 dtk), serta tombol catat outcome (Lunas/Nunggak)."],
+        ["1. Input Multi-Sumber (42 Input)", "Menggabungkan DB operasional KostKu (sewa, deposit, DPD, riwayat telat, SmartLock 30h, komplain, kantin, delta tren 30h), profil & koordinat Maps (17 kota Kepgub UMK 2026 + jarak komuter & tanggungan), telemetri live (Yahoo/ECB USD-IDR/IHSG/DXY, Bapanas RI 9+ pangan termasuk Kedelai & seluruh tipe Tepung, Open-Meteo Suhu & RH, World Bank CPI), dan regulasi PLN Permen ESDM 7/2024."],
+        ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Commute_Cost_IDR, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) tanpa target leakage."],
+        ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris (27,31% default, 8% tail-stress makro, 6% ekor sewa) -> 3-Fold OOF training (XGBoost Env 0,25 + Fin 0,75 -> Meta-RF; Cold-Start Platt Monotonic) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (85 Full-DB + 30 Cold-Start trees, borderline weighted)."],
+        ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, dan feedback outcome nyata."],
+        ["5. UX Dashboard Live (riuph.me)", "Input dipilah tegas: UTAMA · WAJIB (sewa, pendapatan, deposit, pekerjaan, sumber dana, kamar, dunning), AUTO API Read-Only (FX/IHSG/Bapanas Kedelai + Tepung All-Type/Cuaca/UMK), & OPSIONAL tertutup default (17 field lanjutan + elektronik). Kalkulasi via tombol Calculate dengan loading adaptif WiFi (5,5–18,0 dtk)."],
     ]
     story.append(_styled_table(ai_flow_rows, [page_w * 0.27, page_w * 0.73]))
     story.append(Spacer(1, 5))
@@ -310,13 +310,13 @@ def build_pdf() -> None:
         )
     )
 
-    # BAB 3: KAMUS FITUR (36 KANONIK + TURUNAN), REGULASI, ELEKTRONIK & 17 WILAYAH
-    story.append(Paragraph("BAB 3 · KAMUS FITUR (36 KOLOM KANONIK), REGULASI PLN/DUNNING & 17 WILAYAH UMK", style_h2))
-    story.append(Paragraph("3.1 Kamus Atribut Input Kanonik (36 Kolom) & Fitur Engineered (58 Fitur Stage-3)", style_h3))
+    # BAB 3: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
+    story.append(Paragraph("BAB 3 · KAMUS FITUR (42 INPUT MODEL), REGULASI PLN/DUNNING & 17 WILAYAH UMK", style_h2))
+    story.append(Paragraph("3.1 Kamus Atribut Input (42 Kolom: 36 Kanonik + 6 Extended) & Fitur Engineered", style_h3))
     dict_rows = [
-        ["Domain Fitur", "Atribut Kanonik Input (36 Kolom)", "Fitur Turunan / Engineering Kunci & Peran Domain"],
-        ["Kontrak, Tagihan & Dunning (11 Kolom)", "Monthly_Rent, Deposit_IDR, Contract_Duration_Months, Contract_Signed, Income_Est, Paid_Invoices_Count, Late_History_Count, Days_Past_Due, Daily_Late_Fee_IDR, Tenure_Months, Basic_Living_Cost", "Paid_Invoice_Ratio, Net_Deposit_IDR, Deposit_Coverage_Ratio, Accrued_Late_Fee_IDR (grace 2 hari), Total_Room_Bill_IDR, Bill_to_Income_Ratio [0..3], Rent_to_Income_Ratio [0..2,5], Discretionary_Cash, Late_Rent_Interact."],
-        ["Kamar, IoT & Perilaku KostKu (13 Kolom)", "Occupation_Status, Room_Type, Room_Size_Sqm, Electricity_Model, PLN_Tariff_Group, Monthly_Kwh_Estimate, Declared_Appliances_Count, Appliance_Extra_Fee_IDR, Open_Complaints_Count, Facility_Review_Score, SmartLock_Access_Count, Overnight_Guest_Nights, Inspection_Damage_Est_IDR", "Electricity_Cost_IDR (tarif Permen ESDM 7/2024), AC_Token_Flag (Kamar AC + Token Mandiri), Thermal_AC_Load = kWh*(1 + 0,05*max(0,T-28) + 0,008*max(0,RH-70)), Guest_Extra_Fee_IDR (Rp 25rb/mlm)."],
+        ["Domain Fitur", "Atribut Input Model (42 Kolom)", "Fitur Turunan / Engineering Kunci & Peran Domain"],
+        ["Kontrak, Tagihan, Dunning & Profil Beban (15 Kolom)", "Monthly_Rent, Deposit_IDR, Contract_Duration_Months, Contract_Signed, Income_Est, Paid_Invoices_Count, Late_History_Count, Days_Past_Due, Daily_Late_Fee_IDR, Tenure_Months, Basic_Living_Cost, Dependents_Count, Commute_Distance_Km, Funding_Source, Payment_Day_Drift", "Paid_Invoice_Ratio, Net_Deposit_IDR, Deposit_Coverage_Ratio, Accrued_Late_Fee_IDR (grace 2 hari), Total_Room_Bill_IDR, Commute_Cost_IDR, Bill_to_Income_Ratio [0..3], Rent_to_Income_Ratio [0..2,5], Discretionary_Cash, Late_Rent_Interact."],
+        ["Kamar, IoT & Perilaku KostKu (15 Kolom)", "Occupation_Status, Room_Type, Room_Size_Sqm, Electricity_Model, PLN_Tariff_Group, Monthly_Kwh_Estimate, Declared_Appliances_Count, Appliance_Extra_Fee_IDR, Open_Complaints_Count, Facility_Review_Score, SmartLock_Access_Count, Overnight_Guest_Nights, Inspection_Damage_Est_IDR, Delta_SmartLock_30d, Delta_Kwh_MoM", "Electricity_Cost_IDR (tarif Permen ESDM 7/2024), AC_Token_Flag (Kamar AC + Token Mandiri), Thermal_AC_Load = kWh*(1 + 0,05*max(0,T-28) + 0,008*max(0,RH-70)), Guest_Extra_Fee_IDR (Rp 25rb/mlm)."],
         ["Transaksi & Kantin (3 Kolom)", "Payment_Channel (QRIS/VA/Kasir), Kantin_Tx_Count, Kantin_Spend_IDR", "Proksi aktivitas pembayaran digital vs tunai serta beban konsumsi harian di kantin/partner internal KostKu."],
         ["Makro, Pangan & Cuaca (9 Kolom)", "DXY_Index, USD_IDR_Rate, JPY_Vol_Idx, IHSG_Composite, Local_Temp_C, Local_Humidity_Pct, Rice_Price_IDR, Egg_Price_IDR, Inflation_CPI_Pct", "Food_Inflation_Pressure (deviasi beras/telur Bapanas + CPI) & Macro_Stress_Idx (komposit DXY, USD/IDR, JPY Vol, IHSG, pangan) untuk menangkap tekanan daya beli makro."],
     ]
@@ -384,44 +384,50 @@ def build_pdf() -> None:
     )
     story.append(Spacer(1, 4))
 
-    # 3.6 Daftar Lengkap 36 Input Kanonik: Nama Input, Asal/Sumber Data, Kelompok, & Bobot
+    # 3.6 Daftar Lengkap 42 Input Satu per Satu: Nama Input, Asal/Sumber Data, Kategori UI, & Bobot
     input_catalog_specs = [
-        ("Monthly_Rent", "Tarif Sewa Kamar Bulanan (Rp)", "Kontrak & Tagihan", "Input Pengelola / DB KostKu (rooms)"),
-        ("Deposit_IDR", "Uang Jaminan / Deposit Awal (Rp)", "Kontrak & Tagihan", "Input Pengelola / DB KostKu (contracts)"),
-        ("Contract_Duration_Months", "Durasi Kontrak Sewa (Bulan)", "Kontrak & Tagihan", "Input Pengelola / DB KostKu (contracts)"),
-        ("Contract_Signed", "Status Tanda Tangan Kontrak Digital (0/1)", "Kontrak & Tagihan", "Input / DB KostKu (contracts.signed)"),
-        ("Income_Est", "Estimasi Pendapatan Bulanan (Rp)", "Kontrak & Tagihan", "Input Penghuni / Fallback Kepgub UMK 2026"),
-        ("Paid_Invoices_Count", "Jumlah Invoice Lunas Historis", "Kontrak & Tagihan", "DB KostKu (invoices status=paid)"),
-        ("Late_History_Count", "Jumlah Riwayat Tagihan Telat", "Kontrak & Tagihan", "DB KostKu (invoices overdue history)"),
-        ("Days_Past_Due", "Hari Keterlambatan Lewat Jatuh Tempo", "Kontrak & Tagihan", "DB KostKu (invoices due_date vs snapshot)"),
-        ("Daily_Late_Fee_IDR", "Tarif Denda Harian Dunning (Rp/Hari)", "Kontrak & Tagihan", "Kebijakan Dunning KostKu (dunningSettings)"),
-        ("Tenure_Months", "Lama Menetap Penghuni (Bulan)", "Kontrak & Tagihan", "DB KostKu (tenants.check_in_date)"),
-        ("Basic_Living_Cost", "Biaya Pokok Hidup KHL Regional (Rp)", "Kontrak & Tagihan", "Auto Hitung: Bapanas RI 7 Pangan + World Bank CPI"),
-        ("Payment_Channel", "Kanal Pembayaran (QRIS / VA / Tunai)", "Kontrak & Tagihan", "DB KostKu (transactions.channel)"),
-        ("Kantin_Tx_Count", "Frekuensi Transaksi Kantin / Partner", "Kontrak & Tagihan", "DB KostKu (pos_orders & partner_orders)"),
-        ("Kantin_Spend_IDR", "Total Belanja Kantin Bulanan (Rp)", "Kontrak & Tagihan", "DB KostKu (pos_orders.total_idr)"),
-        ("Occupation_Status", "Status Pekerjaan (Tetap/Mhs/Wirausaha/Informal)", "Kamar, IoT & Fasilitas", "Input Profil Penghuni / DB KostKu (tenants)"),
-        ("Room_Type", "Tipe Kamar (Kamar AC / Non-AC)", "Kamar, IoT & Fasilitas", "Input / DB KostKu (rooms.type)"),
-        ("Room_Size_Sqm", "Luas Kamar Kost (m2)", "Kamar, IoT & Fasilitas", "Input / DB KostKu (rooms.size_sqm)"),
-        ("Electricity_Model", "Skema Listrik (Token Mandiri / All-Inclusive)", "Kamar, IoT & Fasilitas", "Input / DB KostKu (rooms.electricity_model)"),
-        ("PLN_Tariff_Group", "Golongan Tarif PLN (900VA/1300VA/2200VA/3500VA)", "Kamar, IoT & Fasilitas", "Regulasi Resmi PLN Permen ESDM No. 7/2024"),
-        ("Monthly_Kwh_Estimate", "Konsumsi Listrik Bulanan (kWh)", "Kamar, IoT & Fasilitas", "IoT Smart Meter PLN / Estimasi Kamar"),
-        ("Declared_Appliances_Count", "Jumlah Elektronik Tambahan Kamar", "Kamar, IoT & Fasilitas", "Input Deklarasi Penghuni (Katalog KostKu)"),
-        ("Appliance_Extra_Fee_IDR", "Biaya Tambahan Elektronik Kamar (Rp)", "Kamar, IoT & Fasilitas", "Auto Hitung dari Katalog Elektronik KostKu"),
-        ("Open_Complaints_Count", "Jumlah Komplain Fasilitas Aktif", "Kamar, IoT & Fasilitas", "DB KostKu (complaints status=open)"),
-        ("Facility_Review_Score", "Skor Ulasan Fasilitas Kamar (1,0–5,0)", "Kamar, IoT & Fasilitas", "DB KostKu (reviews.rating)"),
-        ("SmartLock_Access_Count", "Frekuensi Akses Pintu SmartLock (30 Hari)", "Kamar, IoT & Fasilitas", "IoT SmartLock Log DB (smartLocks 30d)"),
-        ("Overnight_Guest_Nights", "Jumlah Malam Tamu Menginap", "Kamar, IoT & Fasilitas", "DB KostKu (guestLogs · Rp 25.000/mlm)"),
-        ("Inspection_Damage_Est_IDR", "Estimasi Kerusakan Inspeksi Kamar (Rp)", "Kamar, IoT & Fasilitas", "DB KostKu (inspections.damage_est_idr)"),
-        ("DXY_Index", "Indeks Dolar AS Global (DXY)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (DX-Y.NYB)"),
-        ("USD_IDR_Rate", "Kurs Nilai Tukar USD/IDR (Rp)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (USDIDR=X) & ECB"),
-        ("JPY_Vol_Idx", "Indeks Volatilitas USD/JPY 20-Hari (%)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (JPY=X 20D Vol)"),
-        ("IHSG_Composite", "Indeks Harga Saham Gabungan (^JKSE)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (^JKSE)"),
-        ("Local_Temp_C", "Suhu Udara Lokal Lokasi Kost (°C)", "Makro & Pangan", "Auto Live Fetch: Open-Meteo API (Lat/Lng Maps)"),
-        ("Local_Humidity_Pct", "Kelembapan Udara Lokal (% RH)", "Makro & Pangan", "Auto Live Fetch: Open-Meteo API (Lat/Lng Maps)"),
-        ("Rice_Price_IDR", "Harga Beras Medium Regional (Rp/Kg)", "Makro & Pangan", "Auto Live Fetch: Bapanas RI Panel Harga (city_id)"),
-        ("Egg_Price_IDR", "Harga Telur Ayam Ras Regional (Rp/Kg)", "Makro & Pangan", "Auto Live Fetch: Bapanas RI Panel Harga (city_id)"),
-        ("Inflation_CPI_Pct", "Tingkat Inflasi Tahunan CPI Indonesia (%)", "Makro & Pangan", "Auto Live Fetch: World Bank CPI Indonesia"),
+        ("Monthly_Rent", "Tarif Sewa Kamar Bulanan (Rp)", "Kontrak & Tagihan", "[Utama] Input User / DB KostKu (rooms.price_monthly)"),
+        ("Income_Est", "Estimasi Pendapatan / Uang Saku Bulanan (Rp)", "Kontrak & Tagihan", "[Utama] Input User / Fallback Auto Kepgub UMK 2026"),
+        ("Deposit_IDR", "Uang Jaminan / Deposit Kamar (Rp)", "Kontrak & Tagihan", "[Utama] Input User / DB KostKu (applications.deposit)"),
+        ("Occupation_Status", "Status Pekerjaan (Tetap/Mhs/Freelance/Wirausaha)", "Kamar, IoT & Fasilitas", "[Utama] Input User / DB KostKu (tenants.occupation)"),
+        ("Funding_Source", "Sumber Dana Utama (Gaji/Ortu/Beasiswa/Campuran)", "Kontrak & Tagihan", "[Utama] Input User / Profil Pra-Kost (Cold-Start)"),
+        ("Room_Type", "Tipe Kamar (Kamar AC / Non-AC)", "Kamar, IoT & Fasilitas", "[Utama] Input User / DB KostKu (rooms.type)"),
+        ("Contract_Signed", "Status Tanda Tangan Kontrak Digital (0/1)", "Kontrak & Tagihan", "[Utama] Input User / DB KostKu (contracts.signed)"),
+        ("Electricity_Model", "Skema Listrik (Token Mandiri / All-in Pemilik)", "Kamar, IoT & Fasilitas", "[Utama] Input User / DB KostKu (rooms.electricity_model)"),
+        ("PLN_Tariff_Group", "Golongan Tarif PLN (900VA–3500VA)", "Kamar, IoT & Fasilitas", "[Utama] Input User · Tarif Regulasi PLN Permen ESDM 7/2024"),
+        ("Late_History_Count", "Jumlah Riwayat Tagihan Belum Lunas / Telat (x)", "Kontrak & Tagihan", "[Utama] Input User / DB KostKu (invoices overdue history)"),
+        ("Days_Past_Due", "Hari Keterlambatan Lewat Jatuh Tempo (Hari)", "Kontrak & Tagihan", "[Utama] Input User / DB KostKu (invoices due_date vs snapshot)"),
+        ("Basic_Living_Cost", "Biaya Pokok Hidup KHL Regional (Rp/Bln)", "Kontrak & Tagihan", "[Auto API] Bapanas RI (Beras, Telur, Ayam, Minyak, Gula, Bawang, Cabai, Kedelai, Tepung All-Type)"),
+        ("DXY_Index", "Indeks Dolar AS Global (DXY)", "Makro & Pangan", "[Auto API] Live Fetch: Yahoo Finance (DX-Y.NYB)"),
+        ("USD_IDR_Rate", "Kurs Nilai Tukar USD/IDR (Rp)", "Makro & Pangan", "[Auto API] Live Fetch: Yahoo Finance (USDIDR=X) & ECB"),
+        ("JPY_Vol_Idx", "Indeks Volatilitas USD/JPY 20-Hari (%)", "Makro & Pangan", "[Auto API] Live Fetch: Yahoo Finance (JPY=X 20D Vol)"),
+        ("IHSG_Composite", "Indeks Harga Saham Gabungan (^JKSE)", "Makro & Pangan", "[Auto API] Live Fetch: Yahoo Finance (^JKSE)"),
+        ("Local_Temp_C", "Suhu Udara Lokal Lokasi Kost (°C)", "Makro & Pangan", "[Auto API] Live Fetch: Open-Meteo API (Lat/Lng Maps)"),
+        ("Local_Humidity_Pct", "Kelembapan Udara Lokal (% RH)", "Makro & Pangan", "[Auto API] Live Fetch: Open-Meteo API (Lat/Lng Maps)"),
+        ("Rice_Price_IDR", "Harga Beras Medium Regional (Rp/Kg)", "Makro & Pangan", "[Auto API] Live Fetch: Bapanas RI Panel Harga (city_id)"),
+        ("Egg_Price_IDR", "Harga Telur Ayam Ras Regional (Rp/Kg)", "Makro & Pangan", "[Auto API] Live Fetch: Bapanas RI Panel Harga (city_id)"),
+        ("Inflation_CPI_Pct", "Tingkat Inflasi Tahunan CPI Indonesia (%)", "Makro & Pangan", "[Auto API] Live Fetch: World Bank CPI Indonesia"),
+        ("Dependents_Count", "Jumlah Tanggungan Keluarga (Org)", "Kontrak & Tagihan", "[Opsional] Input Manual / Profil Keluarga Penghuni"),
+        ("Commute_Distance_Km", "Jarak Komuter Kerja / Kampus (Km)", "Kontrak & Tagihan", "[Opsional] Input Manual / Estimasi Jarak Maps"),
+        ("Declared_Appliances_Count", "Jumlah Elektronik Tambahan Kamar", "Kamar, IoT & Fasilitas", "[Opsional] Input Checkbox Katalog Elektronik KostKu"),
+        ("Appliance_Extra_Fee_IDR", "Biaya Tambahan Elektronik Kamar (Rp)", "Kamar, IoT & Fasilitas", "[Opsional/Auto] Hitung Otomatis dari Checkbox Elektronik"),
+        ("Contract_Duration_Months", "Durasi Kontrak Sewa (Bulan)", "Kontrak & Tagihan", "[Opsional] Input Manual / DB KostKu (contracts.duration)"),
+        ("Tenure_Months", "Lama Menetap Penghuni (Bulan)", "Kontrak & Tagihan", "[Opsional] Input Manual / DB KostKu (tenants.check_in_date)"),
+        ("Paid_Invoices_Count", "Jumlah Invoice Sudah Lunas (x)", "Kontrak & Tagihan", "[Opsional] Input Manual / DB KostKu (invoices status=paid)"),
+        ("Payment_Channel", "Kanal Pembayaran (QRIS / VA / Tunai)", "Kontrak & Tagihan", "[Opsional] Input Manual / DB KostKu (transactions.channel)"),
+        ("Daily_Late_Fee_IDR", "Tarif Denda Harian Dunning (Rp/Hari)", "Kontrak & Tagihan", "[Opsional] Input Manual / Kebijakan Dunning KostKu"),
+        ("Inspection_Damage_Est_IDR", "Taksiran Kerusakan Inspeksi Kamar (Rp)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / DB KostKu (inspections.damage_est)"),
+        ("Open_Complaints_Count", "Jumlah Keluhan Fasilitas Aktif DB (x)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / DB KostKu (complaints status=open)"),
+        ("Facility_Review_Score", "Rating Fasilitas & Kebersihan (1,0–5,0)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / DB KostKu (reviews.rating)"),
+        ("Monthly_Kwh_Estimate", "Beban Listrik Kamar Bulanan (kWh)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / IoT Smart Meter PLN / Auto Tipe Kamar"),
+        ("Room_Size_Sqm", "Luas Kamar Kost (m2)", "Kamar, IoT & Fasilitas", "[Auto Kamar] Otomatis dari Tipe Kamar (14 m2 AC / 10,5 m2 Non-AC)"),
+        ("SmartLock_Access_Count", "Akses Pintu SmartLock 30 Hari (x)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / IoT SmartLock Log DB (30d)"),
+        ("Overnight_Guest_Nights", "Jumlah Malam Tamu Menginap", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / DB KostKu (guestLogs · Rp 25rb/mlm)"),
+        ("Kantin_Spend_IDR", "Belanja Kantin & Layanan Bulanan (Rp)", "Kontrak & Tagihan", "[Opsional] Input Manual / DB KostKu (pos_orders.total_idr)"),
+        ("Kantin_Tx_Count", "Frekuensi Transaksi Kantin / Partner", "Kontrak & Tagihan", "[Opsional/Auto] Auto Estimasi dari Kantin_Spend / DB pos_orders"),
+        ("Delta_SmartLock_30d", "Tren Perubahan Akses SmartLock 30 Hari (x)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / Selisih Log SmartLock Bulan Ini vs Lalu"),
+        ("Payment_Day_Drift", "Pergeseran Tgl Bayar vs Jatuh Tempo (Hari)", "Kontrak & Tagihan", "[Opsional] Input Manual / DB Histori Tanggal Bayar Invoice"),
+        ("Delta_Kwh_MoM", "Lonjakan Konsumsi Listrik Bulan-ke-Bulan (kWh)", "Kamar, IoT & Fasilitas", "[Opsional] Input Manual / Selisih kWh Meter Bulan Ini vs Lalu"),
     ]
 
     all_inp_rows = [["No", "Nama Input (Kolom & Label)", "Kelompok", "Dari Mana Dapatnya (Sumber)", "Bobot Level-3 / Beta"]]
@@ -449,7 +455,7 @@ def build_pdf() -> None:
             w_text = f"{cat_imp:.2f}% (OHE)" + (f" [{', '.join(cat_betas[:2])}]" if cat_betas else "")
         all_inp_rows.append([str(idx), f"<b>{col}</b><br/>{lbl}", grp, src, w_text])
 
-    story.append(Paragraph("3.6 Daftar Lengkap 36 Input: Nama, Sumber Data, Kelompok & Bobot Model", style_h3))
+    story.append(Paragraph("3.6 Daftar Lengkap 42 Input Satu per Satu: Nama, Sumber Data (Ambil Dari Mana), Kelompok & Bobot", style_h3))
     story.append(
         _styled_table(
             all_inp_rows,
@@ -632,18 +638,18 @@ def build_pdf() -> None:
 
     parity_rows = [
         ["Skenario Uji (Full-DB & Cold-Start)", "Python XGB->RF", "Edge Tiny-GBDT", "Selisih", "Tier Parity"],
-        ["1. Safe AC Tenant (Full-DB)", "4,87%", "4,78%", "-0,09%", "OK (Hijau / success)"],
-        ["2. Borderline AC + DPD 4 (Full-DB)", "62,01%", "42,69%", "-19,32%", "OK (Kuning / warning)"],
-        ["3. Macro Crisis Borderline (Full-DB)", "90,72%", "89,75%", "-0,97%", "OK (Merah / danger)"],
-        ["4. High Risk Default + Skip (Full-DB)", "95,67%", "96,30%", "+0,63%", "OK (Merah / danger)"],
-        ["5. Cold-Start Safe Tenant", "15,26%", "16,48%", "+1,22%", "OK (Hijau / success)"],
-        ["6. Cold-Start Stressed Prospect", "89,82%", "85,06%", "-4,76%", "OK (Merah / danger)"],
-        ["7. Non-Kost Rp 0 Sewa (Auto)", "15,48%", "15,16%", "-0,32%", "OK (Hijau / success)"],
+        ["1. Safe AC Tenant (Full-DB)", "4,39%", "4,22%", "-0,17%", "OK (Hijau / success)"],
+        ["2. Borderline AC + DPD 4 (Full-DB)", "29,66%", "25,64%", "-4,02%", "OK (Kuning / warning)"],
+        ["3. Macro Crisis Borderline (Full-DB)", "73,64%", "53,13%", "-20,51%", "OK (Kuning / warning)"],
+        ["4. High Risk Default + Skip (Full-DB)", "96,00%", "96,21%", "+0,21%", "OK (Merah / danger)"],
+        ["5. Cold-Start Safe Tenant", "15,32%", "16,62%", "+1,30%", "OK (Hijau / success)"],
+        ["6. Cold-Start Stressed Prospect", "90,45%", "86,79%", "-3,66%", "OK (Merah / danger)"],
+        ["7. Non-Kost Rp 0 Sewa (Auto)", "13,32%", "13,67%", "+0,35%", "OK (Hijau / success)"],
     ]
     story.append(
         KeepTogether(
             [
-                Paragraph("6.4 Paritas Runtime Python Backend vs Browser Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start Trees · 7/7 Match)", style_h3),
+                Paragraph("6.4 Paritas Runtime Python Backend vs Browser Edge Tiny-GBDT (85 Full-DB + 30 Cold-Start Trees · 7/7 Match)", style_h3),
                 _styled_table(parity_rows, [page_w * 0.36, page_w * 0.15, page_w * 0.16, page_w * 0.11, page_w * 0.22], align_right_cols=(1, 2, 3)),
             ]
         )
