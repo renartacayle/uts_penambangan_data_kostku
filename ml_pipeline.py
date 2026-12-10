@@ -108,6 +108,16 @@ REQUIRED_FEATURE_COLUMNS = [
     "Inflation_CPI_Pct",
 ]
 
+EXTENDED_OPTIONAL_COLUMNS = [
+    "Dependents_Count",
+    "Commute_Distance_Km",
+    "Funding_Source",
+    "Delta_SmartLock_30d",
+    "Payment_Day_Drift",
+    "Delta_Kwh_MoM",
+]
+ALL_MODEL_INPUT_COLUMNS = REQUIRED_FEATURE_COLUMNS + EXTENDED_OPTIONAL_COLUMNS
+
 LEGACY_REQUIRED_FEATURE_COLUMNS = [
     "Monthly_Rent",
     "Late_History_Count",
@@ -166,6 +176,11 @@ def ensure_kostku_columns(data: pd.DataFrame) -> pd.DataFrame:
         ("Rice_Price_IDR", 13450.0),
         ("Egg_Price_IDR", 28600.0),
         ("Inflation_CPI_Pct", 2.35),
+        ("Dependents_Count", 0),
+        ("Commute_Distance_Km", 4.0),
+        ("Delta_SmartLock_30d", 0),
+        ("Payment_Day_Drift", 0),
+        ("Delta_Kwh_MoM", 0.0),
     )
     for col, val in defaults_num:
         if col not in d.columns:
@@ -176,6 +191,7 @@ def ensure_kostku_columns(data: pd.DataFrame) -> pd.DataFrame:
         ("Electricity_Model", "Token Mandiri"),
         ("PLN_Tariff_Group", "1300VA_R1"),
         ("Payment_Channel", "QRIS"),
+        ("Funding_Source", "Gaji Sendiri"),
     ):
         if col not in d.columns:
             d[col] = val
@@ -877,9 +893,27 @@ def engineer_features(data: pd.DataFrame) -> pd.DataFrame:
         np.clip(d["Total_Room_Bill_IDR"] / np.maximum(d["Income_Est"], 1.0), 0.0, 3.0),
         0.0,
     )
+    for col_name, lo, hi, fb in (
+        ("Dependents_Count", 0, 8, 0),
+        ("Commute_Distance_Km", 0.0, 60.0, 4.0),
+        ("Delta_SmartLock_30d", -80, 80, 0),
+        ("Payment_Day_Drift", -15, 30, 0),
+        ("Delta_Kwh_MoM", -150.0, 250.0, 0.0),
+    ):
+        d[col_name] = np.clip(pd.to_numeric(d[col_name], errors="coerce").fillna(fb), lo, hi)
+    d["Funding_Source"] = d["Funding_Source"].fillna("Gaji Sendiri").astype(str)
+    d["Commute_Cost_IDR"] = np.round(d["Commute_Distance_Km"] * 2.0 * 22.0 * 1600.0 / 10_000.0) * 10_000.0
+
     d["Living_Cost_Ratio"] = np.maximum(0.0, d["Basic_Living_Cost"] / np.maximum(d["Income_Est"], 1.0))
     eff_kantin_spend = np.where(is_kost, d["Kantin_Spend_IDR"], 0.0)
-    d["Discretionary_Cash"] = d["Income_Est"] - d["Total_Room_Bill_IDR"] - d["Basic_Living_Cost"] - eff_kantin_spend
+    d["Discretionary_Cash"] = (
+        d["Income_Est"]
+        - d["Total_Room_Bill_IDR"]
+        - d["Basic_Living_Cost"]
+        - eff_kantin_spend
+        - d["Commute_Cost_IDR"]
+        - (d["Dependents_Count"] * 350_000.0)
+    )
     d["Late_Rent_Interact"] = (d["Late_History_Count"] + (d["Days_Past_Due"] / 7.0)) * d["Bill_to_Income_Ratio"]
     d["AC_Token_Flag"] = ((d["Room_Type"] == "Kamar AC") & (d["Electricity_Model"] == "Token Mandiri")).astype(float)
     d["Thermal_AC_Load"] = d["Monthly_Kwh_Estimate"] * (
@@ -932,6 +966,10 @@ class HierarchicalKostKuClassifier:
             "Food_Inflation_Pressure": 1,
             "Macro_Stress_Idx": 1,
             "AC_Token_Flag": 1,
+            "Commute_Distance_Km": 1,
+            "Commute_Cost_IDR": 1,
+            "Delta_SmartLock_30d": -1,
+            "Delta_Kwh_MoM": 1,
         }
         self.fin_mono_map = {
             "Basic_Living_Cost": 1,
@@ -953,6 +991,8 @@ class HierarchicalKostKuClassifier:
             "Tenure_Months": -1,
             "Discretionary_Cash": -1,
             "Late_Rent_Interact": 1,
+            "Dependents_Count": 1,
+            "Payment_Day_Drift": 1,
         }
 
         self.env_cols = [
@@ -980,6 +1020,10 @@ class HierarchicalKostKuClassifier:
             "Inflation_CPI_Pct",
             "Food_Inflation_Pressure",
             "Macro_Stress_Idx",
+            "Commute_Distance_Km",
+            "Commute_Cost_IDR",
+            "Delta_SmartLock_30d",
+            "Delta_Kwh_MoM",
         ]
         self.cat_cols = [
             "Occupation_Status",
@@ -987,6 +1031,7 @@ class HierarchicalKostKuClassifier:
             "Electricity_Model",
             "PLN_Tariff_Group",
             "Payment_Channel",
+            "Funding_Source",
         ]
         self.fin_cols = [
             "Monthly_Rent",
@@ -1012,6 +1057,8 @@ class HierarchicalKostKuClassifier:
             "Kantin_Spend_IDR",
             "Discretionary_Cash",
             "Late_Rent_Interact",
+            "Dependents_Count",
+            "Payment_Day_Drift",
         ]
         self.all_num = sorted(list(set(self.env_cols + self.fin_cols)))
 
@@ -1371,8 +1418,11 @@ COLD_START_NUM_COLS = [
     "Inflation_CPI_Pct",
     "Food_Inflation_Pressure",
     "Macro_Stress_Idx",
+    "Dependents_Count",
+    "Commute_Distance_Km",
+    "Commute_Cost_IDR",
 ]
-COLD_START_CAT_COLS = ["Occupation_Status", "Room_Type"]
+COLD_START_CAT_COLS = ["Occupation_Status", "Room_Type", "Funding_Source"]
 COLD_START_SURROGATE_NUM_COLS = [
     "Rent_to_Income_Ratio",
     "Living_Cost_Ratio",
@@ -1383,11 +1433,13 @@ COLD_START_SURROGATE_NUM_COLS = [
     "Food_Inflation_Pressure",
     "Local_Temp_C",
     "Local_Humidity_Pct",
+    "Dependents_Count",
+    "Commute_Distance_Km",
 ]
 
 
 def engineer_cold_start_features(data: pd.DataFrame) -> pd.DataFrame:
-    """Extract purely Zero-KostKu-DB features (quote affordability, deposit quote, occupation, live macro/weather/food)."""
+    """Extract purely Zero-KostKu-DB features (quote affordability, deposit quote, dependents, commute, funding, live macro)."""
     d = engineer_features(data)
     is_kost = d["Monthly_Rent"] > 0
     d["Deposit_Quote_Ratio"] = np.where(
@@ -1395,7 +1447,13 @@ def engineer_cold_start_features(data: pd.DataFrame) -> pd.DataFrame:
         np.clip(d["Deposit_IDR"] / np.maximum(d["Monthly_Rent"], 1.0), 0.0, 4.0),
         np.where(d["Deposit_IDR"] > 0, 1.0, 0.0),
     )
-    d["Cold_Start_Cash_Buffer"] = d["Income_Est"] - d["Monthly_Rent"] - d["Basic_Living_Cost"]
+    d["Cold_Start_Cash_Buffer"] = (
+        d["Income_Est"]
+        - d["Monthly_Rent"]
+        - d["Basic_Living_Cost"]
+        - d["Commute_Cost_IDR"]
+        - (d["Dependents_Count"] * 350_000.0)
+    )
     return d
 
 
@@ -1428,6 +1486,9 @@ class ColdStartMacroAffordabilityClassifier:
             "IHSG_Composite": -1,
             "Local_Temp_C": 1,
             "Local_Humidity_Pct": 1,
+            "Dependents_Count": 1,
+            "Commute_Distance_Km": 1,
+            "Commute_Cost_IDR": 1,
             "Rice_Price_IDR": 1,
             "Egg_Price_IDR": 1,
             "Inflation_CPI_Pct": 1,
@@ -2384,6 +2445,7 @@ def _fit_distilled_tree_ensemble(
     n_estimators: int = 24,
     max_depth: int = 3,
     learning_rate: float = 0.14,
+    borderline_weight: bool = False,
 ) -> Dict[str, Any]:
     """Fit a compact shallow-GBDT teacher-logit distiller exportable cleanly to TypeScript Edge runtime."""
     n_rows = X_mat.shape[0]
@@ -2400,6 +2462,11 @@ def _fit_distilled_tree_ensemble(
     eps = 1e-4
     p_clip = np.clip(np.asarray(p_sub, dtype=np.float64), eps, 1.0 - eps)
     y_logit = np.log(p_clip / (1.0 - p_clip))
+    sw = (
+        1.0 + 2.5 * np.exp(-((p_clip - 0.50) / 0.22) ** 2)
+        if borderline_weight
+        else None
+    )
     gbr = GradientBoostingRegressor(
         n_estimators=n_estimators,
         max_depth=max_depth,
@@ -2407,7 +2474,7 @@ def _fit_distilled_tree_ensemble(
         subsample=0.8,
         random_state=random_state,
     )
-    gbr.fit(X_sub, y_logit)
+    gbr.fit(X_sub, y_logit, sample_weight=sw)
 
     try:
         base_score = float(gbr.init_.constant_[0, 0])
@@ -2441,7 +2508,7 @@ def _build_edge_surrogate(
     Fit anti-multicollinearity L2 standardized surrogates on X_tr + Stage-1A/1B/3 outputs
     (pruning r > 0.92 collinear twin columns so linear beta signs stay causally stable).
     """
-    df_req = df[REQUIRED_FEATURE_COLUMNS]
+    df_req = ensure_kostku_columns(df)[ALL_MODEL_INPUT_COLUMNS]
     X_eng = engineer_features(df_req)
     y = df["Payment_Status"].astype(int).values
     cat_cols = [
@@ -2450,6 +2517,7 @@ def _build_edge_surrogate(
         "Electricity_Model",
         "PLN_Tariff_Group",
         "Payment_Channel",
+        "Funding_Source",
     ]
     pruned_set = set(PRUNED_COLLINEAR_TWIN_COLS)
     base_num_cols = (hier_model.all_num if hier_model is not None else []) or [
@@ -2534,7 +2602,9 @@ def _build_edge_surrogate(
         }
         extra_cols = list(DISTILLED_TREE_EXTRA_COLS)
         X_tree = np.hstack([X_mat, X_eng[extra_cols].to_numpy(dtype=np.float64)])
-        distilled_trees = _fit_distilled_tree_ensemble(X_tree, p_main, n_estimators=75, max_depth=5, learning_rate=0.14)
+        distilled_trees = _fit_distilled_tree_ensemble(
+            X_tree, p_main, n_estimators=85, max_depth=5, learning_rate=0.14, borderline_weight=True
+        )
         distilled_trees["extra_cols"] = extra_cols
     else:
         lr = LogisticRegression(C=0.25, max_iter=1000, random_state=42)
@@ -2567,7 +2637,7 @@ def _build_cold_start_surrogate(
     df: pd.DataFrame, cold_model: ColdStartMacroAffordabilityClassifier
 ) -> Dict[str, Any]:
     """Fit orthogonal Edge surrogate strictly mirroring Cold-Start XGBoost log-odds via Ridge + Tiny-GBDT distillation."""
-    X_raw_req = df[REQUIRED_FEATURE_COLUMNS]
+    X_raw_req = ensure_kostku_columns(df)[ALL_MODEL_INPUT_COLUMNS]
     X_cs = engineer_cold_start_features(X_raw_req)
     sur_num_cols = list(COLD_START_SURROGATE_NUM_COLS)
     prep = ColumnTransformer(
@@ -2604,7 +2674,7 @@ def refresh_distilled_surrogates(sample_rows: int = 120_000) -> Dict[str, Any]:
     cold_model = getattr(hier_model, "cold_start_model", None)
     df = pd.read_csv(DEFAULT_DATASET_PATH)
     X_tr, _, y_tr, _ = train_test_split(
-        df[REQUIRED_FEATURE_COLUMNS],
+        ensure_kostku_columns(df)[ALL_MODEL_INPUT_COLUMNS],
         df["Payment_Status"].astype(int),
         test_size=0.20,
         random_state=42,
@@ -2667,7 +2737,7 @@ def evaluate_and_export(
         df = pd.read_csv(DEFAULT_DATASET_PATH)
 
     df = ensure_bpjs_and_visit_columns(df)
-    X = df[REQUIRED_FEATURE_COLUMNS].copy()
+    X = df[ALL_MODEL_INPUT_COLUMNS].copy()
     y = df["Payment_Status"].astype(int).reset_index(drop=True)
 
     X_train, X_test, y_train, y_test = train_test_split(
@@ -2675,7 +2745,7 @@ def evaluate_and_export(
     )
 
     if extra_train_df is not None and len(extra_train_df) > 0:
-        X_extra = extra_train_df[REQUIRED_FEATURE_COLUMNS].copy()
+        X_extra = ensure_kostku_columns(extra_train_df)[ALL_MODEL_INPUT_COLUMNS].copy()
         y_extra = extra_train_df["Payment_Status"].astype(int).reset_index(drop=True)
         X_train = pd.concat([X_train, X_extra], ignore_index=True)
         y_train = pd.concat([y_train, y_extra], ignore_index=True)
@@ -2705,8 +2775,9 @@ def evaluate_and_export(
         "Electricity_Model",
         "PLN_Tariff_Group",
         "Payment_Channel",
+        "Funding_Source",
     ]
-    num_cols_raw = [c for c in REQUIRED_FEATURE_COLUMNS if c not in cat_cols]
+    num_cols_raw = [c for c in ALL_MODEL_INPUT_COLUMNS if c not in cat_cols]
 
     prep_raw = ColumnTransformer(
         [
@@ -3691,6 +3762,12 @@ def score_single_payload(
         "Rice_Price_IDR": _safe_num(_get_payload_val(payload, "Rice_Price_IDR", live_rice), live_rice, lo=5000.0, hi=50000.0),
         "Egg_Price_IDR": _safe_num(_get_payload_val(payload, "Egg_Price_IDR", live_egg), live_egg, lo=10000.0, hi=100000.0),
         "Inflation_CPI_Pct": _safe_num(_get_payload_val(payload, "Inflation_CPI_Pct", live_cpi), live_cpi, lo=-5.0, hi=30.0),
+        "Dependents_Count": _safe_num(_get_payload_val(payload, "Dependents_Count", 0), 0, lo=0, hi=8, as_int=True),
+        "Commute_Distance_Km": _safe_num(_get_payload_val(payload, "Commute_Distance_Km", 4.0), 4.0, lo=0.0, hi=60.0),
+        "Funding_Source": str(_get_payload_val(payload, "Funding_Source", "Gaji Sendiri")),
+        "Delta_SmartLock_30d": _safe_num(_get_payload_val(payload, "Delta_SmartLock_30d", 0), 0, lo=-80, hi=80, as_int=True),
+        "Payment_Day_Drift": _safe_num(_get_payload_val(payload, "Payment_Day_Drift", 0), 0, lo=-15, hi=30, as_int=True),
+        "Delta_Kwh_MoM": _safe_num(_get_payload_val(payload, "Delta_Kwh_MoM", 0.0), 0.0, lo=-150.0, hi=250.0),
     }
 
     scoring_mode_req = str(payload.get("scoring_mode") or payload.get("Scoring_Mode") or "auto").strip().lower()

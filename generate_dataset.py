@@ -346,7 +346,39 @@ def generate_scaled_cohort(target_rows: int = 1_000_000, seed: int = 42) -> pd.D
     paid_ratio = paid_invoices / np.maximum(paid_invoices + late_hist, 1)
 
     eff_kantin_spend = np.where(non_kost_mask, 0.0, kantin_spend_idr)
-    disc_cash = income_est - total_room_bill - basic_living - eff_kantin_spend
+    dependents_count = rng.choice([0, 1, 2, 3, 4], size=n, p=[0.62, 0.18, 0.12, 0.05, 0.03]).astype(np.int8)
+    commute_distance_km = np.round(np.clip(rng.gamma(1.8, 3.2, size=n), 0.3, 45.0), 1)
+    commute_cost_idr = np.round(commute_distance_km * 2.0 * 22.0 * 1600.0 / 10_000.0) * 10_000.0
+    funding_source = np.where(
+        occupation_status == "Mahasiswa",
+        rng.choice(["Kiriman Orang Tua", "Beasiswa", "Gaji Sendiri", "Campuran"], size=n, p=[0.68, 0.12, 0.08, 0.12]),
+        rng.choice(["Gaji Sendiri", "Campuran", "Kiriman Orang Tua", "Beasiswa"], size=n, p=[0.78, 0.14, 0.06, 0.02]),
+    )
+    delta_smartlock_30d = np.where(
+        non_kost_mask,
+        0,
+        np.where(
+            late_hist >= 2,
+            np.clip(np.round(rng.normal(-14.0, 12.0, size=n)), -60, 30),
+            np.clip(np.round(rng.normal(2.0, 9.0, size=n)), -40, 45),
+        ),
+    ).astype(np.int16)
+    payment_day_drift = np.where(
+        non_kost_mask,
+        0,
+        np.where(
+            late_hist == 0,
+            np.clip(np.round(rng.normal(0.0, 1.5, size=n)), -7, 5),
+            np.clip(np.round(late_hist * 1.8 + rng.normal(1.0, 2.5, size=n)), -3, 25),
+        ),
+    ).astype(np.int8)
+    delta_kwh_mom = np.where(
+        non_kost_mask,
+        0.0,
+        np.round(np.where(room_type == "Kamar AC", rng.normal(4.0, 26.0, size=n), rng.normal(1.0, 10.0, size=n)), 1),
+    )
+
+    disc_cash = income_est - total_room_bill - basic_living - eff_kantin_spend - commute_cost_idr - (dependents_count * 350_000.0)
     cash_deficit_ratio = np.clip(-disc_cash / np.maximum(income_est, 500_000.0), -1.0, 2.5)
     bill_to_income = np.where(monthly_rent > 0, np.clip(total_room_bill / np.maximum(income_est, 1.0), 0.0, 3.0), 0.0)
 
@@ -370,13 +402,24 @@ def generate_scaled_cohort(target_rows: int = 1_000_000, seed: int = 42) -> pd.D
     )
     low_smartlock = np.maximum(0.0, (18.0 - smartlock_access) / 18.0)
 
+    funding_risk = np.where(
+        funding_source == "Gaji Sendiri",
+        -0.05,
+        np.where(funding_source == "Beasiswa", -0.10, np.where(funding_source == "Campuran", 0.08, 0.18)),
+    )
     logit = (
-        -3.12
+        -3.95
         + 0.92 * late_hist
         + 0.18 * np.maximum(0, days_past_due - KOSTKU_GRACE_PERIOD_DAYS)
         - 0.95 * paid_ratio
         + 2.05 * np.maximum(0.0, bill_to_income - 0.38)
         + 1.45 * cash_deficit_ratio
+        + 0.24 * dependents_count
+        + 0.015 * np.maximum(0.0, commute_distance_km - 8.0)
+        + funding_risk
+        + 0.48 * np.maximum(0.0, -delta_smartlock_30d / 20.0)
+        + 0.09 * np.maximum(0.0, payment_day_drift - 1.0)
+        + 0.18 * np.maximum(0.0, delta_kwh_mom / 50.0) * ac_token_flag
         - 0.68 * deposit_coverage
         - 0.32 * contract_signed
         - 0.04 * contract_duration
@@ -430,6 +473,12 @@ def generate_scaled_cohort(target_rows: int = 1_000_000, seed: int = 42) -> pd.D
             "Kantin_Tx_Count": kantin_tx_count,
             "Kantin_Spend_IDR": kantin_spend_idr,
             "Basic_Living_Cost": basic_living,
+            "Dependents_Count": dependents_count,
+            "Commute_Distance_Km": commute_distance_km,
+            "Funding_Source": funding_source,
+            "Delta_SmartLock_30d": delta_smartlock_30d,
+            "Payment_Day_Drift": payment_day_drift,
+            "Delta_Kwh_MoM": delta_kwh_mom,
             "DXY_Index": dxy,
             "USD_IDR_Rate": usd_idr,
             "JPY_Vol_Idx": jpy_vol,
