@@ -243,19 +243,31 @@ def build_pdf() -> None:
     story.append(Spacer(1, 4))
 
     # Bab 1
-    story.append(Paragraph("BAB 1 · ARSITEKTUR MODEL HIRARKI, COLD-START & SINKRONISASI BOBOT", style_h2))
+    story.append(Paragraph("BAB 1 · CARA KERJA AI: INPUT, TRAINING, THINKING DUAL-MODE & OUTPUT", style_h2))
+    ai_flow_rows = [
+        ["Tahap Siklus AI", "Mekanisme & Spesifikasi Teknis Terverifikasi"],
+        ["1. Input Multi-Sumber (36 Kolom)", "Menggabungkan DB operasional KostKu (sewa, deposit, DPD, riwayat telat, SmartLock 30h, komplain, kantin), profil & koordinat Maps (17 kota Kepgub UMK 2026), telemetri live (Yahoo/ECB USD-IDR/IHSG/DXY, Bapanas RI 7 pangan, Open-Meteo Suhu & RH, World Bank CPI), dan regulasi PLN Permen ESDM 7/2024."],
+        ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) hingga 58 fitur tanpa target leakage."],
+        ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris (25,52% default, 8% tail-stress makro, 6% ekor sewa) -> 3-Fold OOF training (XGBoost Env 0,25 + Fin 0,75 -> Meta-RF; Cold-Start Platt Monotonic) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start trees)."],
+        ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori (Composite Meta 45,00% + Tagihan/Kontrak 42,78% + IoT 7,47% + Makro/Pangan 4,75%) atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1 Hijau (<18%), Tier 2 Kuning (18–80%), Tier 3 Merah (>=80% · Prec 90,07%), serta feedback outcome nyata."],
+    ]
+    story.append(_styled_table(ai_flow_rows, [page_w * 0.27, page_w * 0.73]))
+    story.append(Spacer(1, 5))
     story.append(
-        Paragraph(
-            "Pipeline KostKu memisahkan pemodelan menjadi dua rezim operasional agar bebas data leakage maupun zero-trap ketika calon penghuni belum memiliki histori KostKu: "
-            "(1) Model Utama <b>Hierarchical XGBoost -> RF</b> yang memadukan pakar lingkungan/fasilitas/makro (Level-1 Env, bobot 0,25) dan pakar tagihan/deposit/dunning (Level-1 Fin, bobot 0,75) ke Meta-RF Level-3 dengan kalibrasi Tier-2 Waspada (P >= 0,18) dan Tier-3 Kritis (P >= 0,80); "
-            "serta (2) Model <b>Cold-Start Platt Monotonic XGBoost</b> yang hanya memakai rasio keterjangkauan terhadap UMK regional 2026, KHL Bapanas RI, inflasi CPI, dan tekanan kurs.",
-            style_body,
+        KeepTogether(
+            [
+                _fit_image(CHARTS_DIR / "ai_architecture_flowchart.png", page_w),
+                Paragraph("Gambar 1. Flowchart end-to-end cara kerja AI KostKu mulai dari 4 sumber input, feature engineering & router, dual-mode thinking, hingga output SLA & audit loop.", style_caption),
+            ]
         )
     )
+    story.append(Spacer(1, 4))
     story.append(
-        Paragraph(
-            "Pada <i>generate_dataset.py</i> terbaru, bobot transmisi makro dan termal disinkronkan melalui: rezim tail-stress makro 8% (USD/IDR hingga 20.500, IHSG 4.600, CPI 9,0%, beras Rp 21.500/kg), ekor sewa tinggi 6% (rasio hingga 1,45), coupling inflasi pangan/kurs ke <i>Basic_Living_Cost</i>, sinkronisasi <i>Thermal_AC_Load</i> antara suhu (> 28°C) dan kelembapan (> 70% RH), serta distilasi Tiny-GBDT (75+30 trees) ke <i>dataminingArtifacts.json</i>.",
-            style_body,
+        KeepTogether(
+            [
+                _fit_image(CHARTS_DIR / "ai_training_and_thinking_chart.png", page_w),
+                Paragraph("Gambar 2. Alur pelatihan 1 juta baris + distilasi Tiny-GBDT (kiri), anatomi thinking internal Level-1/2/3 pada 3 kasus nyata (kanan atas), dan distribusi bobot domain Meta-RF (kanan bawah).", style_caption),
+            ]
         )
     )
 
@@ -340,7 +352,7 @@ def build_pdf() -> None:
         KeepTogether(
             [
                 _fit_image(CHARTS_DIR / "ablation_and_benchmarks.png", page_w),
-                Paragraph("Gambar 1. Kenaikan AUC pada Ablation Study (Stage 0 -> Stage 3) dan perbandingan 6 model benchmark.", style_caption),
+                Paragraph("Gambar 3. Kenaikan AUC pada Ablation Study (Stage 0 -> Stage 3) dan perbandingan 6 model benchmark.", style_caption),
             ]
         )
     )
@@ -359,7 +371,7 @@ def build_pdf() -> None:
         KeepTogether(
             [
                 _fit_image(CHARTS_DIR / "correlation_and_importance.png", page_w),
-                Paragraph("Gambar 2. Top-15 Korelasi Pearson terhadap Payment_Status dan Top-12 Feature Importance Model Hirarki Level-3.", style_caption),
+                Paragraph("Gambar 4. Top-15 Korelasi Pearson terhadap Payment_Status dan Top-12 Feature Importance Model Hirarki Level-3.", style_caption),
             ]
         )
     )
@@ -435,7 +447,7 @@ def build_pdf() -> None:
         KeepTogether(
             [
                 _fit_image(CHARTS_DIR / "sensitivity_and_parity.png", page_w),
-                Paragraph("Gambar 3. Sensitivitas shock makro/kelembapan pada tenant borderline dan paritas 7/7 tier Python API vs Edge.", style_caption),
+                Paragraph("Gambar 5. Sensitivitas shock makro/kelembapan pada tenant borderline dan paritas 7/7 tier Python API vs Edge.", style_caption),
             ]
         )
     )

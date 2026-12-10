@@ -11,6 +11,12 @@ Dokumen ini merangkum metrik terverifikasi setelah sinkronisasi bobot makroekono
 | Sumber Empiris Penjangkar | UCI Credit Card Default (`30.000` baris), Yahoo Finance 5Y, Open-Meteo 5Y, World Bank CPI, Bapanas RI, Kepgub UMK/UMP 2026 (17 kota/kab), KostKu Production Ledger |
 | Fitur Input & Turunan | `36` kolom kanonik -> `58` fitur ter-engineer (Stage 3 penuh) |
 
+## 1B. Flowchart & Cara Kerja AI (Input -> Training -> Thinking -> Output)
+
+![Flowchart End-to-End Cara Kerja AI KostKu](./report_charts/ai_architecture_flowchart.png)
+
+![Pipeline Training 1M & Anatomi Thinking AI](./report_charts/ai_training_and_thinking_chart.png)
+
 ## 2. Ablation Study & Benchmark 6 Arsitektur
 
 ![Ablation dan Benchmark Model KostKu](./report_charts/ablation_and_benchmarks.png)
