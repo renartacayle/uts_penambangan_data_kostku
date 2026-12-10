@@ -1,4 +1,4 @@
-"""Build the comprehensive KostKu Data Mining final evaluation & complete test suite PDF report."""
+"""Build the complete Academic + Engineering KostKu Data Mining Final Report PDF."""
 
 from __future__ import annotations
 
@@ -54,9 +54,9 @@ def _styled_table(
     header_bg: str = "#0F172A",
     zebra_bg: str = "#F8FAFC",
     align_right_cols: tuple[int, ...] = (),
-    font_size: float = 7.3,
+    font_size: float = 7.2,
 ) -> Table:
-    leading = font_size + 2.2
+    leading = font_size + 2.1
     cell_style = ParagraphStyle(
         f"TblCell_{font_size}",
         fontName="Helvetica",
@@ -101,10 +101,10 @@ def _styled_table(
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(header_bg)),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#CBD5E1")),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4.5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 4.5),
-        ("TOPPADDING", (0, 0), (-1, -1), 3.5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4.2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4.2),
+        ("TOPPADDING", (0, 0), (-1, -1), 3.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.0),
     ]
     for r_idx in range(1, len(wrapped_rows)):
         if r_idx % 2 == 0:
@@ -149,7 +149,7 @@ def build_pdf() -> None:
         "DocTitle",
         parent=styles["Normal"],
         fontName="Helvetica-Bold",
-        fontSize=11.2,
+        fontSize=11.0,
         leading=14.5,
         alignment=TA_CENTER,
         textColor=colors.HexColor("#0F172A"),
@@ -160,8 +160,8 @@ def build_pdf() -> None:
         "SectionH2",
         parent=styles["Normal"],
         fontName="Helvetica-Bold",
-        fontSize=9.8,
-        leading=12.8,
+        fontSize=9.6,
+        leading=12.6,
         textColor=colors.white,
         backColor=colors.HexColor("#0F172A"),
         borderPadding=(4, 6, 4, 6),
@@ -173,43 +173,54 @@ def build_pdf() -> None:
         "SubH3",
         parent=styles["Normal"],
         fontName="Helvetica-Bold",
-        fontSize=8.8,
-        leading=11.5,
+        fontSize=8.7,
+        leading=11.3,
         textColor=colors.HexColor("#1E3A8A"),
-        spaceBefore=6,
-        spaceAfter=3,
+        spaceBefore=5.5,
+        spaceAfter=2.5,
         keepWithNext=True,
     )
     style_body = ParagraphStyle(
         "Body",
         parent=styles["Normal"],
         fontName="Helvetica",
-        fontSize=8.3,
-        leading=12.0,
+        fontSize=8.2,
+        leading=11.8,
         alignment=TA_JUSTIFY,
         textColor=colors.HexColor("#1E293B"),
-        spaceAfter=4.5,
+        spaceAfter=4.0,
+    )
+    style_ref = ParagraphStyle(
+        "RefItem",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=7.2,
+        leading=9.4,
+        textColor=colors.HexColor("#1E293B"),
+        leftIndent=12,
+        firstLineIndent=-12,
+        spaceAfter=1.2,
     )
     style_caption = ParagraphStyle(
         "Caption",
         parent=styles["Normal"],
         fontName="Helvetica-Oblique",
-        fontSize=7.5,
-        leading=10.0,
+        fontSize=7.4,
+        leading=9.8,
         alignment=TA_CENTER,
         textColor=colors.HexColor("#475569"),
         spaceBefore=2.5,
-        spaceAfter=6,
+        spaceAfter=5.5,
     )
 
     page_w = A4[0] - 30 * mm
     story: List[Any] = []
 
-    # Header Block
+    # Cover / Header
     story.append(Paragraph("UNIVERSITAS DIAN NUSWANTORO (UDINUS) · FAKULTAS ILMU KOMPUTER", style_univ))
     story.append(
         Paragraph(
-            "Laporan Evaluasi Akhir, Audit Statistik & Hasil Lengkap Pengujian Otomatis · Produksi Live: riuph.me/datamining",
+            "Laporan Lengkap Penelitian, Arsitektur AI, Implementasi Produksi & Hasil Pengujian Penambangan Data · Live: riuph.me/datamining",
             style_sub,
         )
     )
@@ -226,30 +237,57 @@ def build_pdf() -> None:
     cold = art["cold_start_model"]
     cold_m = cold["metrics"]
     t2 = art["tier2_evaluation"]
-    uci = art["empirical_provenance"]["uci_benchmark"]
-    uci_cmp = art["empirical_provenance"]["uci_vs_bootstrap_comparison"]
+    ep = art["empirical_provenance"]
+    uci = ep["uci_benchmark"]
+    uci_cmp = ep["uci_vs_bootstrap_comparison"]
+    ledger = ep["kostku_ledger_stats"]
+    hist = ep["historical_series_stats"]
+    reg = art["regulatory_benchmarks"]
 
     meta_rows = [
         ["Parameter Audit", "Hasil Terverifikasi Terbaru"],
         ["Ukuran Dataset & Split", f"{ds['total_rows']:,} baris ({ds['train_rows']:,} latih / {ds['holdout_rows']:,} holdout) · Default Rate {ds['default_rate_pct']}% ({ds['default_count']:,} nunggak / {ds['safe_count']:,} aman)"],
-        ["Arsitektur Utama (Full-DB)", "Hierarchical Level-3: XGBoost Env + Fin Experts -> Soft-Voting (0.25/0.75) -> Meta-RF (6 fitur meta)"],
+        ["Arsitektur Utama (Full-DB)", "Hierarchical Level-3: XGBoost Env (w=0,25) + Fin (w=0,75) -> Soft-Voting -> Meta-RF (6 fitur meta)"],
         ["Metrik Utama (Holdout 200k)", f"Precision {pm_m['precision']*100:.2f}% | Recall {pm_m['recall']*100:.2f}% | F1 {pm_m['f1_score']:.4f} | ROC-AUC {pm_m['roc_auc']:.4f} | PR-AUC {pm_m['pr_auc']:.4f} | Brier {pm_m['brier_score']:.4f}"],
         ["Cold-Start Fallback (0 DB)", f"Platt Monotonic XGBoost ({cold['feature_count']} fitur) · AUC {cold_m['roc_auc']:.4f} | Precision {cold_m['precision']*100:.2f}% | Recall {cold_m['recall']*100:.2f}%"],
         ["Distilasi Browser Edge", "75 Tree Depth-5 (Full-DB + 3 extra_cols) + 30 Tree Depth-4 (Cold-Start) · 7/7 (100%) Tier Parity vs Python API"],
         ["Suites Pengujian Otomatis", "32/32 Automated Tests PASS (4 Python Unit/API + 28 TypeScript/Node across 10 suites, 0 TS errors) · Live E2E HTTP 200 & Auth 401"],
-        ["Sumber Empiris & Wilayah", f"30.000 UCI Credit Riil (AUC {uci['hierarchical_metrics']['roc_auc']:.4f}) + 2.251 Ledger KostKu + Yahoo 5Y + Open-Meteo 5Y + 17 Kota UMK 2026 & Bapanas"],
+        ["Sumber Empiris & Ledger", f"30.000 UCI Credit Riil (AUC {uci['hierarchical_metrics']['roc_auc']:.4f}) + {ledger['combined_ledger_records']:,} Ledger KostKu (Rp {ledger['combined_volume_idr']:,}) + {hist['combined_daily_points']:,} Hari Seri 5Y"],
     ]
     story.append(_styled_table(meta_rows, [page_w * 0.28, page_w * 0.72]))
     story.append(Spacer(1, 4))
 
-    # Bab 1
-    story.append(Paragraph("BAB 1 · CARA KERJA AI: INPUT, TRAINING, THINKING DUAL-MODE & OUTPUT", style_h2))
+    # BAB 1: IDENTIFIKASI MASALAH, TUJUAN & TARGET PRESKRIPTIF
+    story.append(Paragraph("BAB 1 · IDENTIFIKASI MASALAH, RUMUSAN, TUJUAN & KERANGKA 3-TIER SLA", style_h2))
+    story.append(
+        Paragraph(
+            "<b>1.1 Latar Belakang & Urgensi Operasional:</b> Pengelola rumah kost skala menengah (seperti ekosistem KostKu dengan puluhan hingga ratusan kamar) menghadapi tantangan arus kas ketika keterlambatan pembayaran baru disadari setelah jatuh tempo (<i>Days Past Due</i> membesar) atau penghuni pergi mendadak (<i>skip risk</i>). Di sisi lain, penagihan agresif terhadap penghuni yang sebenarnya hanya mengalami tekanan biaya hidup musiman berisiko merusak retensi pelanggan. Oleh karena itu diperlukan sistem peringatan dini berbasis titik waktu H-10 hingga pre-screening calon penghuni baru.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>1.2 Rumusan Masalah & Tujuan Penelitian:</b> (1) Bagaimana memodelkan risiko tunggakan dengan menggabungkan sinyal finansial internal kost (tagihan, deposit, dunning) bersama sinyal perilaku non-finansial (akses SmartLock, beban kWh AC/elektronik, komplain) serta tekanan makroekonomi regional (kurs USD/IDR, IHSG, inflasi CPI, harga pangan Bapanas, cuaca lokal)?; (2) Bagaimana menjaga presisi tinggi (&gt;= 90%) pada peringatan kritis tanpa menimbulkan <i>zero-history trap</i> bagi calon penghuni baru (<i>Cold-Start</i>)?; dan (3) Bagaimana men-deploy model dari backend Python ke runtime Cloudflare Edge/Browser secara ringan dan konsisten?",
+            style_body,
+        )
+    )
+    sla_rows = [
+        ["Kategori 3-Tier SLA", "Ambang Probabilitas", "Strategi Bisnis & Tindakan Preskriptif KostKu"],
+        ["Tier 1 · Aman (Hijau)", "P < 0,18 (< 18%)", "Arus kas & kedisiplinan bayar sehat; pertahankan relasi reguler & program loyalitas perpanjangan sewa."],
+        ["Tier 2 · Waspada (Kuning)", "0,18 <= P < 0,80", "Intervensi preventif ramah: tindak lanjuti keluhan kamar, audit konsumsi kWh AC/elektronik, kirim pengingat H-3 sebelum dunning, dan tawarkan skema split-payment."],
+        ["Tier 3 · Kritis (Merah)", "P >= 0,80 (>= 80%)", "Presisi terkalibrasi 90,07% (minim salah tuduh): aktifkan penagihan prioritas, kunci kontrak/deposit penuh sebelum perpanjangan, dan eskalasi manajemen risiko skip."],
+    ]
+    story.append(_styled_table(sla_rows, [page_w * 0.22, page_w * 0.17, page_w * 0.61]))
+    story.append(Spacer(1, 4))
+
+    # BAB 2: CARA KERJA AI + FLOWCHART + TRAINING/THINKING CHARTS
+    story.append(Paragraph("BAB 2 · CARA KERJA AI: INPUT, PREPROCESSING, TRAINING, THINKING & OUTPUT", style_h2))
     ai_flow_rows = [
         ["Tahap Siklus AI", "Mekanisme & Spesifikasi Teknis Terverifikasi"],
         ["1. Input Multi-Sumber (36 Kolom)", "Menggabungkan DB operasional KostKu (sewa, deposit, DPD, riwayat telat, SmartLock 30h, komplain, kantin), profil & koordinat Maps (17 kota Kepgub UMK 2026), telemetri live (Yahoo/ECB USD-IDR/IHSG/DXY, Bapanas RI 7 pangan, Open-Meteo Suhu & RH, World Bank CPI), dan regulasi PLN Permen ESDM 7/2024."],
         ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) hingga 58 fitur tanpa target leakage."],
         ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris (25,52% default, 8% tail-stress makro, 6% ekor sewa) -> 3-Fold OOF training (XGBoost Env 0,25 + Fin 0,75 -> Meta-RF; Cold-Start Platt Monotonic) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start trees)."],
-        ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori (Composite Meta 45,00% + Tagihan/Kontrak 42,78% + IoT 7,47% + Makro/Pangan 4,75%) atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1 Hijau (<18%), Tier 2 Kuning (18–80%), Tier 3 Merah (>=80% · Prec 90,07%), serta feedback outcome nyata."],
+        ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori (Composite Meta 45,00% + Tagihan/Kontrak 42,78% + IoT 7,47% + Makro/Pangan 4,75%) atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, dan feedback outcome nyata."],
     ]
     story.append(_styled_table(ai_flow_rows, [page_w * 0.27, page_w * 0.73]))
     story.append(Spacer(1, 5))
@@ -271,9 +309,55 @@ def build_pdf() -> None:
         )
     )
 
-    # Bab 2
-    story.append(Paragraph("BAB 2 · ABLATION, BENCHMARK 6 MODEL, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL", style_h2))
-    story.append(Paragraph("2.1 Ablation Study Tahap Fitur (Holdout 200.000 Baris)", style_h3))
+    # BAB 3: KAMUS FITUR (36 KANONIK + TURUNAN), REGULASI, ELEKTRONIK & 17 WILAYAH
+    story.append(Paragraph("BAB 3 · KAMUS FITUR (36 KOLOM KANONIK), REGULASI PLN/DUNNING & 17 WILAYAH UMK", style_h2))
+    story.append(Paragraph("3.1 Kamus Atribut Input Kanonik (36 Kolom) & Fitur Engineered (58 Fitur Stage-3)", style_h3))
+    dict_rows = [
+        ["Domain Fitur", "Atribut Kanonik Input (36 Kolom)", "Fitur Turunan / Engineering Kunci & Peran Domain"],
+        ["Kontrak, Tagihan & Dunning (11 Kolom)", "Monthly_Rent, Deposit_IDR, Contract_Duration_Months, Contract_Signed, Income_Est, Paid_Invoices_Count, Late_History_Count, Days_Past_Due, Daily_Late_Fee_IDR, Tenure_Months, Basic_Living_Cost", "Paid_Invoice_Ratio, Net_Deposit_IDR, Deposit_Coverage_Ratio, Accrued_Late_Fee_IDR (grace 2 hari), Total_Room_Bill_IDR, Bill_to_Income_Ratio [0..3], Rent_to_Income_Ratio [0..2,5], Discretionary_Cash, Late_Rent_Interact."],
+        ["Kamar, IoT & Perilaku KostKu (13 Kolom)", "Occupation_Status, Room_Type, Room_Size_Sqm, Electricity_Model, PLN_Tariff_Group, Monthly_Kwh_Estimate, Declared_Appliances_Count, Appliance_Extra_Fee_IDR, Open_Complaints_Count, Facility_Review_Score, SmartLock_Access_Count, Overnight_Guest_Nights, Inspection_Damage_Est_IDR", "Electricity_Cost_IDR (tarif Permen ESDM 7/2024), AC_Token_Flag (Kamar AC + Token Mandiri), Thermal_AC_Load = kWh*(1 + 0,05*max(0,T-28) + 0,008*max(0,RH-70)), Guest_Extra_Fee_IDR (Rp 25rb/mlm)."],
+        ["Transaksi & Kantin (3 Kolom)", "Payment_Channel (QRIS/VA/Kasir), Kantin_Tx_Count, Kantin_Spend_IDR", "Proksi aktivitas pembayaran digital vs tunai serta beban konsumsi harian di kantin/partner internal KostKu."],
+        ["Makro, Pangan & Cuaca (9 Kolom)", "DXY_Index, USD_IDR_Rate, JPY_Vol_Idx, IHSG_Composite, Local_Temp_C, Local_Humidity_Pct, Rice_Price_IDR, Egg_Price_IDR, Inflation_CPI_Pct", "Food_Inflation_Pressure (deviasi beras/telur Bapanas + CPI) & Macro_Stress_Idx (komposit DXY, USD/IDR, JPY Vol, IHSG, pangan) untuk menangkap tekanan daya beli makro."],
+    ]
+    story.append(_styled_table(dict_rows, [page_w * 0.19, page_w * 0.40, page_w * 0.41], font_size=7.0))
+    story.append(Spacer(1, 4))
+
+    story.append(
+        Paragraph(
+            f"<b>3.2 Referensi Regulasi & Kebijakan Operasional:</b> Tarif listrik menggunakan <i>{reg['pln_legal_basis']}</i> (900VA Subsidi Rp 605/kWh, 900VA RTM Rp 1.352/kWh, 1300VA/2200VA R1 Rp 1.444,70/kWh, 3500VA R2 Rp 1.699,53/kWh); dunning mengikuti kebijakan KostKu (grace period {reg['dunning_grace_period_days']} hari, denda Rp {reg['dunning_daily_late_fee_idr']:,}/hari, tamu menginap Rp {reg['guest_night_fee_idr']:,}/malam); sedangkan upah minimum mengacu pada Kepgub UMK/UMP 2026 pada 17 kota/kabupaten sinkron Bapanas RI.",
+            style_body,
+        )
+    )
+
+    app_rows = [["Perangkat Elektronik Tambahan", "Daya (Watt)", "Est. Konsumsi / Bln", "Biaya Ekstra Default"]]
+    for a in art.get("appliance_catalog", []):
+        app_rows.append([a["name"], f"{a['watt']} W", f"{a['est_kwh_per_month']} kWh", f"Rp {a['default_fee_monthly']:,}"])
+    story.append(
+        KeepTogether(
+            [
+                Paragraph("3.3 Katalog Beban Listrik Elektronik Tambahan KostKu", style_h3),
+                _styled_table(app_rows, [page_w * 0.43, page_w * 0.16, page_w * 0.21, page_w * 0.20], align_right_cols=(1, 2, 3)),
+            ]
+        )
+    )
+    story.append(Spacer(1, 4))
+
+    reg_rows = [["Wilayah / Kota", "Provinsi", "Bapanas ID", "UMK 2026 (Rp)", "UMP 2026 (Rp)", "YoY"]]
+    for r in art.get("regional_benchmarks", []):
+        reg_rows.append([r["city_name"], r["province"], str(r.get("city_id", "-")), f"Rp {r['umk_2026']:,}", f"Rp {r['ump_2026']:,}", f"{r['yoy_pct']}%"])
+    story.append(
+        KeepTogether(
+            [
+                Paragraph("3.4 Tabel 17 Wilayah Indonesia Tersinkronisasi (Kepgub UMK/UMP 2026 + Bapanas RI Live)", style_h3),
+                _styled_table(reg_rows, [page_w * 0.22, page_w * 0.23, page_w * 0.11, page_w * 0.17, page_w * 0.17, page_w * 0.10], align_right_cols=(2, 3, 4, 5), font_size=6.9),
+            ]
+        )
+    )
+    story.append(Spacer(1, 4))
+
+    # BAB 4: ABLATION, BENCHMARK, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL
+    story.append(Paragraph("BAB 4 · ABLATION, BENCHMARK 6 MODEL, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL", style_h2))
+    story.append(Paragraph("4.1 Ablation Study Tahap Fitur (Holdout 200.000 Baris)", style_h3))
     ab_rows = [["Tahap Eksperimen Ablation", "Fitur", "ROC-AUC", "PR-AUC", "F1 (@0.50)"]]
     for item in art["ablation"]:
         ab_rows.append([item["stage"], str(item["feature_count"]), f"{item['roc_auc']:.4f}", f"{item['pr_auc']:.4f}", f"{item['f1_default_at_05']:.4f}"])
@@ -286,7 +370,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("2.2 Perbandingan Benchmark 6 Arsitektur (Holdout 200.000 Baris)", style_h3),
+                Paragraph("4.2 Perbandingan Benchmark 6 Arsitektur (Holdout 200.000 Baris)", style_h3),
                 _styled_table(bm_rows, [page_w * 0.37, page_w * 0.06, page_w * 0.10, page_w * 0.09, page_w * 0.09, page_w * 0.10, page_w * 0.10, page_w * 0.09], align_right_cols=(1, 2, 3, 4, 5, 6, 7)),
             ]
         )
@@ -304,7 +388,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("2.3 Confusion Matrix & Cakupan Operasional 3-Tier (Holdout 200.000 Baris)", style_h3),
+                Paragraph("4.3 Confusion Matrix & Cakupan Operasional 3-Tier (Holdout 200.000 Baris)", style_h3),
                 _styled_table(cm_rows, [page_w * 0.24, page_w * 0.08, page_w * 0.08, page_w * 0.08, page_w * 0.08, page_w * 0.09, page_w * 0.09, page_w * 0.26], align_right_cols=(1, 2, 3, 4, 5, 6)),
             ]
         )
@@ -327,7 +411,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("2.4 Uji Stabilitas Kurva Pembelajaran (Learning Curve 2.400 -> 800.000 Baris)", style_h3),
+                Paragraph("4.4 Uji Stabilitas Kurva Pembelajaran (Learning Curve 2.400 -> 800.000 Baris)", style_h3),
                 _styled_table(lc_rows, [page_w * 0.14, page_w * 0.09, page_w * 0.09, page_w * 0.10, page_w * 0.10, page_w * 0.11, page_w * 0.15, page_w * 0.12, page_w * 0.10], align_right_cols=(0, 1, 2, 3, 4, 5, 6, 7, 8)),
             ]
         )
@@ -340,7 +424,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph(f"2.5 Benchmark Empiris Data Manusia Riil (UCI Credit Default · {uci['total_rows']:,} Baris · Default {uci['default_rate_pct']}%)", style_h3),
+                Paragraph(f"4.5 Benchmark Empiris Data Manusia Riil (UCI Credit Default · {uci['total_rows']:,} Baris · Default {uci['default_rate_pct']}%)", style_h3),
                 _styled_table(uci_rows, [page_w * 0.36, page_w * 0.06, page_w * 0.10, page_w * 0.09, page_w * 0.09, page_w * 0.10, page_w * 0.10, page_w * 0.10], align_right_cols=(1, 2, 3, 4, 5, 6, 7)),
                 Spacer(1, 2),
                 Paragraph(uci_cmp["summary"], style_body),
@@ -357,8 +441,8 @@ def build_pdf() -> None:
         )
     )
 
-    # Bab 3
-    story.append(Paragraph("BAB 3 · AUDIT KORELASI DATASET 1M & FEATURE IMPORTANCE LEVEL-3", style_h2))
+    # BAB 5: AUDIT KORELASI 1M & FEATURE IMPORTANCE
+    story.append(Paragraph("BAB 5 · AUDIT KORELASI DATASET 1M & FEATURE IMPORTANCE LEVEL-3", style_h2))
     corr_rows = [["Fitur Kunci", "Nama Kolom Teknis", "Pearson r", "Spearman rho", "Status di Edge Surrogate"]]
     for c in art["correlation_audit"]["target_correlations"][:15]:
         status_sur = "Aktif (Tree + Linear)" if not c.get("pruned_from_surrogate") else "Aktif di Tiny-GBDT (extra_cols)"
@@ -376,8 +460,26 @@ def build_pdf() -> None:
         )
     )
 
-    # Bab 4
-    story.append(Paragraph("BAB 4 · BACKTEST DB NYATA KOSTKU, UJI STRESS MAKRO/CUACA & PARITAS 7/7", style_h2))
+    # BAB 6: AUDIT LEDGER MULTI-TABEL KOSTKU, BACKTEST, STRESS TEST & PARITAS 7/7
+    story.append(Paragraph("BAB 6 · AUDIT LEDGER KOSTKU, BACKTEST NYATA, UJI STRESS & PARITAS 7/7 EDGE", style_h2))
+    p_l = ledger["production"]
+    m_l = ledger["mitra_network"]
+    ledger_rows = [
+        ["Sumber Ledger DB KostKu", "Transactions", "POS / Partner", "Invoices (Paid/Unpaid)", "Kamar / Kost", "Volume Rupiah", "Total Record"],
+        ["db.json (Production)", f"{p_l['transactions']:,}", f"{p_l['pos_orders']:,} / {p_l['partner_orders']:,}", f"{p_l['invoices']} ({p_l['invoices_paid']}/{p_l['invoices_unpaid']})", f"{p_l['unique_rooms']} / {p_l['kosts']}", f"Rp {p_l['volume_idr']:,}", f"{p_l['total_records']:,}"],
+        ["demo_db.json (Mitra Network)", f"{m_l['transactions']:,}", f"{m_l['pos_orders']:,} / {m_l['partner_orders']:,}", f"{m_l['invoices']} ({m_l['invoices_paid']}/{m_l['invoices_unpaid']})", f"{m_l['unique_rooms']} / {m_l['kosts']}", f"Rp {m_l['volume_idr']:,}", f"{m_l['total_records']:,}"],
+        ["Gabungan Multi-Tabel + 5Y Series", f"{ledger['combined_transactions']:,}", f"{ledger['combined_pos_orders']:,} POS", f"{ledger['combined_invoices']} invoice", f"{hist['combined_daily_points']:,} hari 5Y", f"Rp {ledger['combined_volume_idr']:,}", f"{ledger['combined_ledger_records']:,}"],
+    ]
+    story.append(
+        KeepTogether(
+            [
+                Paragraph("6.1 Audit Volume Rekaman Ledger Operasional KostKu & Seri Empiris 5 Tahun", style_h3),
+                _styled_table(ledger_rows, [page_w * 0.24, page_w * 0.11, page_w * 0.13, page_w * 0.15, page_w * 0.12, page_w * 0.15, page_w * 0.10], align_right_cols=(1, 5, 6), font_size=7.0),
+            ]
+        )
+    )
+    story.append(Spacer(1, 4))
+
     bt = art["kostku_db_backtest"]
     bt_rows = [["Tenant Ref", "Sumber Ledger", "Aktual", "Full-DB", "Cold-Start", "DPD", "Riwayat Telat"]]
     for rec in bt["records_masked"]:
@@ -394,7 +496,7 @@ def build_pdf() -> None:
         KeepTogether(
             [
                 Paragraph(
-                    f"4.1 Backtest Out-of-Sample DB KostKu ({bt['labeled_rows']} rekaman berlabel · Full-DB ROC-AUC = 1,00 · Precision 100% di warn 0,18 & crit 0,80 · FP = 0):",
+                    f"6.2 Backtest Out-of-Sample DB KostKu ({bt['labeled_rows']} rekaman berlabel · Full-DB ROC-AUC = 1,00 · Precision 100% di warn 0,18 & crit 0,80 · FP = 0):",
                     style_h3,
                 ),
                 _styled_table(bt_rows, [page_w * 0.14, page_w * 0.25, page_w * 0.13, page_w * 0.12, page_w * 0.12, page_w * 0.10, page_w * 0.14], align_right_cols=(3, 4, 5, 6)),
@@ -417,7 +519,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("4.2 Uji Sensitivitas Stress Makro, Pangan, Cuaca & IoT pada Python API", style_h3),
+                Paragraph("6.3 Uji Sensitivitas Stress Makro, Pangan, Cuaca & IoT pada Python API", style_h3),
                 _styled_table(stress_rows, [page_w * 0.40, page_w * 0.20, page_w * 0.20, page_w * 0.20], align_right_cols=(1, 2, 3)),
             ]
         )
@@ -437,7 +539,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("4.3 Paritas Runtime Python Backend vs Browser Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start Trees · 7/7 Match)", style_h3),
+                Paragraph("6.4 Paritas Runtime Python Backend vs Browser Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start Trees · 7/7 Match)", style_h3),
                 _styled_table(parity_rows, [page_w * 0.36, page_w * 0.15, page_w * 0.16, page_w * 0.11, page_w * 0.22], align_right_cols=(1, 2, 3)),
             ]
         )
@@ -452,8 +554,8 @@ def build_pdf() -> None:
         )
     )
 
-    # Bab 5
-    story.append(Paragraph("BAB 5 · VERIFIKASI PRODUKSI END-TO-END LIVE & KEAMANAN", style_h2))
+    # BAB 7: VERIFIKASI PRODUKSI E2E
+    story.append(Paragraph("BAB 7 · VERIFIKASI PRODUKSI END-TO-END LIVE & KEAMANAN", style_h2))
     e2e_rows = [
         ["Target Produksi Live", "Skenario Pengujian", "Status & Hasil Terverifikasi"],
         ["https://riuph.me/datamining", "HTML Cloudflare Pages (deploy 3d472cd5)", "HTTP 200 (488,8ms) · Bundle index-BFN70wXk.js & DataMiningDashboard-BtEh1ehC.js"],
@@ -467,8 +569,8 @@ def build_pdf() -> None:
     story.append(_styled_table(e2e_rows, [page_w * 0.30, page_w * 0.26, page_w * 0.44]))
     story.append(Spacer(1, 4))
 
-    # Bab 6 - COMPLETE TEST SUITE RESULTS
-    story.append(Paragraph("BAB 6 · HASIL LENGKAP PENGUJIAN OTOMATIS (32/32 TEST PASS · ZERO ERROR)", style_h2))
+    # BAB 8: COMPLETE TEST SUITES
+    story.append(Paragraph("BAB 8 · HASIL LENGKAP PENGUJIAN OTOMATIS (32/32 TEST PASS · ZERO ERROR)", style_h2))
     exec_rows = [
         ["Lapis Pengujian", "Perintah / Berkas Uji", "Total Kasus", "Durasi / Hasil"],
         ["Backend Python Unit, Maps & API Security", "python3 test_maps_and_regions.py", "4 / 4 PASS", "0.020s · OK (0 fail)"],
@@ -480,7 +582,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("6.1 Ringkasan Eksekutif Seluruh Suite Pengujian", style_h3),
+                Paragraph("8.1 Ringkasan Eksekutif Seluruh Suite Pengujian", style_h3),
                 _styled_table(exec_rows, [page_w * 0.27, page_w * 0.31, page_w * 0.18, page_w * 0.24]),
             ]
         )
@@ -497,7 +599,7 @@ def build_pdf() -> None:
     story.append(
         KeepTogether(
             [
-                Paragraph("6.2 Rincian Pengujian Backend Python (4/4 Test PASS dalam 0.020s)", style_h3),
+                Paragraph("8.2 Rincian Pengujian Backend Python (4/4 Test PASS dalam 0.020s)", style_h3),
                 _styled_table(py_test_rows, [page_w * 0.05, page_w * 0.30, page_w * 0.57, page_w * 0.08]),
             ]
         )
@@ -517,16 +619,36 @@ def build_pdf() -> None:
         ["9. Real/Dummy Data Split & PII Masking (2 uji)", "(a) Sensor penuh nama/email tester tanpa huruf PII terbaca; (b) Pemisahan akun real, dummy, dan tester QA secara bersih", "1.4ms", "PASS (2/2)"],
         ["10. Gmaps URL Parser & Hub Resolver (3 uji)", "(a) Parsing @lat,lng, ?q=, !3d!4d, & koordinat mentah; (b) Resolusi preset UMK & Bapanas terdekat; (c) Filter jarak Haversine properti KostKu nyata", "2.2ms", "PASS (3/3)"],
     ]
-    story.append(Paragraph("6.3 Rincian 10 Suite & 28 Kasus Uji TypeScript/Edge (dataminingEngine.test.ts & dataminingInputHelpers.test.ts)", style_h3))
+    story.append(Paragraph("8.3 Rincian 10 Suite & 28 Kasus Uji TypeScript/Edge (dataminingEngine.test.ts & dataminingInputHelpers.test.ts)", style_h3))
     story.append(_styled_table(ts_test_rows, [page_w * 0.23, page_w * 0.57, page_w * 0.08, page_w * 0.12], font_size=7.0))
-    story.append(Spacer(1, 4))
+    story.append(Spacer(1, 5))
 
+    # BAB 9: KETERBATASAN EMPIRIS & DAFTAR PUSTAKA
+    story.append(Paragraph("BAB 9 · KETERBATASAN EMPIRIS & DAFTAR PUSTAKA", style_h2))
     story.append(
         Paragraph(
-            "<b>Catatan Keterbatasan Empiris:</b> Data historis berlabel produksi nyata KostKu saat ini berjumlah 5 rekaman operasional (ditopang 2.251 entri ledger keuangan, 30.000 sampel manusia asli UCI Credit Card Default, serta seri 5 tahun Yahoo Finance & Open-Meteo). Kalibrasi 1.000.000 baris berfungsi sebagai mesin inferensi pra-pengujian penuh; akurasi lapangan berkelanjutan dipantau melalui umpan balik outcome bulanan pada <i>/api/verification-log/outcome</i>.",
+            f"<b>9.1 Pengungkapan Keterbatasan Empiris:</b> {ep['honest_disclosure']} Validasi lanjutan pada populasi penghuni baru dipantau melalui pencatatan outcome bulanan pada endpoint <i>/api/verification-log/outcome</i> untuk menghitung <i>real_world_accuracy_pct</i>.",
             style_body,
         )
     )
+    story.append(Paragraph("9.2 Daftar Pustaka", style_h3))
+    refs = [
+        "1. Badan Pangan Nasional (Bapanas RI). (2026). <i>Panel Harga Pangan Eceran Nasional & Kabupaten/Kota (Beras Medium, Telur Ayam Ras, Cabai, Minyak Goreng)</i>. Jakarta.",
+        "2. Badan Pusat Statistik (BPS) & World Bank. (2025). <i>Indikator Inflasi (CPI) dan Pengeluaran Konsumsi Rumah Tangga Indonesia</i>. Jakarta / Washington D.C.",
+        "3. Bank Indonesia & Frankfurter ECB. (2026). <i>Kurs Referensi Valuta Asing (USD/IDR, EUR/IDR, SGD/IDR, JPY/IDR)</i>.",
+        "4. Breiman, L. (2001). <i>Random Forests</i>. Machine Learning, 45(1), 5–32.",
+        "5. Chen, T., & Guestrin, C. (2016). <i>XGBoost: A Scalable Tree Boosting System</i>. Proceedings of KDD, 785–794.",
+        "6. Claessens, S., & Kose, M. A. (2018). <i>Frontiers of Macrofinancial Linkages: Exchange Rates, Equity Markets, and Household Vulnerability</i>. BIS Papers, (95), 75–104.",
+        "7. Hastie, T., Tibshirani, R., & Friedman, J. (2009). <i>The Elements of Statistical Learning: Data Mining, Inference, and Prediction</i> (2nd ed.). Springer.",
+        "8. Kementerian ESDM RI. (2024). <i>Peraturan Menteri ESDM Nomor 7 Tahun 2024 tentang Tarif Tenaga Listrik yang Disediakan oleh PT PLN (Persero)</i>. Jakarta.",
+        "9. Keputusan Gubernur UMK/UMP Tahun 2026 (17 Wilayah: DKI Jakarta, Jabar, Banten, Jateng, DIY, Jatim, Bali, NTB, Sumut, Sulsel). (2025).",
+        "10. Khandani, A. E., Kim, A. J., & Lo, A. W. (2010). <i>Consumer Credit-Risk Models via Machine-Learning Algorithms</i>. Journal of Banking & Finance, 34(11), 2767–2787.",
+        "11. Pedregosa, F., et al. (2011). <i>Scikit-learn: Machine Learning in Python</i>. Journal of Machine Learning Research, 12, 2825–2830.",
+        "12. Pratama, A. R., & Hidayat, N. (2023). <i>Penerapan Algoritma Random Forest untuk Prediksi Keterlambatan Pembayaran Sewa Properti Komersial</i>. JTIIK, 10(4), 811–820.",
+        "13. Yeh, I.-C., & Lien, C.-H. (2009). <i>The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients (UCI / OpenML ID 42477)</i>. Expert Systems with Applications, 36(2), 2473–2480.",
+    ]
+    for r in refs:
+        story.append(Paragraph(r, style_ref))
 
     doc = SimpleDocTemplate(
         str(OUTPUT_PDF),
@@ -535,7 +657,7 @@ def build_pdf() -> None:
         rightMargin=15 * mm,
         topMargin=14 * mm,
         bottomMargin=16 * mm,
-        title="Laporan Evaluasi & Hasil Uji Penambangan Data KostKu",
+        title="Laporan Lengkap Penelitian & Evaluasi Penambangan Data KostKu",
         author="UDINUS · Penambangan Data KostKu",
     )
     doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
