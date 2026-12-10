@@ -355,6 +355,109 @@ def build_pdf() -> None:
     )
     story.append(Spacer(1, 4))
 
+    # 3.5 Bobot Agregat Berdasarkan Tipe Kelompok
+    from collections import defaultdict
+    dom_totals = defaultdict(float)
+    fi_by_key = {}
+    for fi in art.get("feature_importance", []):
+        dom_totals[fi.get("domain", "Lainnya")] += float(fi.get("importance_pct", 0.0))
+        fi_by_key[fi.get("key", "")] = fi
+
+    es = art["edge_surrogate"]
+    es_weights = dict(zip(es.get("feature_names", []), es.get("weights", [])))
+
+    grp_rows = [
+        ["Tipe Kelompok Fitur", "Jumlah Input", "Bobot Level-3 (Full-DB)", "Peran di Soft-Vote / Cold-Start & Fitur Dominan"],
+        ["Composite Meta Ensemble", "6 fitur meta", f"{dom_totals['Composite']:.2f}%", "Soft-Vote (Env w=0,25 + Fin w=0,75) + interaksi meta_max_expert (10,00%) & meta_env_x_fin (6,47%)"],
+        ["Kontrak, Tagihan, Dunning & Transaksi", "14 input kanonik", f"{dom_totals['Kontrak & Tagihan']:.2f}%", "Pendorong utama Fin Expert: Late_Rent_Interact (17,64%), Late_History_Count (11,54%, beta +1,1509), Discretionary_Cash (2,74%), DPD (2,33%)"],
+        ["Kamar, IoT Listrik PLN & Perilaku", "13 input kanonik", f"{dom_totals['Kamar, IoT & Fasilitas']:.2f}%", "Pendorong Env Expert: SmartLock_Access_Count (3,78%, beta -0,2660), Electricity_Cost_IDR (0,61%), Room_Size_Sqm (0,38%)"],
+        ["Makroekonomi, Pangan & Cuaca Live", "9 input kanonik", f"{dom_totals['Makro & Pangan']:.2f}%", "Full-DB: Rice_Price (2,15%), Macro_Stress (1,24%), IHSG (0,94%) | Cold-Start: Macro_Stress beta +0,2689 & Food_Inflation beta +0,1511"],
+    ]
+    story.append(
+        KeepTogether(
+            [
+                Paragraph("3.5 Distribusi Bobot Keputusan Berdasarkan Tipe Kelompok (Total = 100,00%)", style_h3),
+                _styled_table(grp_rows, [page_w * 0.25, page_w * 0.13, page_w * 0.15, page_w * 0.47], align_right_cols=(2,), font_size=7.0),
+            ]
+        )
+    )
+    story.append(Spacer(1, 4))
+
+    # 3.6 Daftar Lengkap 36 Input Kanonik: Nama Input, Asal/Sumber Data, Kelompok, & Bobot
+    input_catalog_specs = [
+        ("Monthly_Rent", "Tarif Sewa Kamar Bulanan (Rp)", "Kontrak & Tagihan", "Input Pengelola / DB KostKu (rooms)"),
+        ("Deposit_IDR", "Uang Jaminan / Deposit Awal (Rp)", "Kontrak & Tagihan", "Input Pengelola / DB KostKu (contracts)"),
+        ("Contract_Duration_Months", "Durasi Kontrak Sewa (Bulan)", "Kontrak & Tagihan", "Input Pengelola / DB KostKu (contracts)"),
+        ("Contract_Signed", "Status Tanda Tangan Kontrak Digital (0/1)", "Kontrak & Tagihan", "Input / DB KostKu (contracts.signed)"),
+        ("Income_Est", "Estimasi Pendapatan Bulanan (Rp)", "Kontrak & Tagihan", "Input Penghuni / Fallback Kepgub UMK 2026"),
+        ("Paid_Invoices_Count", "Jumlah Invoice Lunas Historis", "Kontrak & Tagihan", "DB KostKu (invoices status=paid)"),
+        ("Late_History_Count", "Jumlah Riwayat Tagihan Telat", "Kontrak & Tagihan", "DB KostKu (invoices overdue history)"),
+        ("Days_Past_Due", "Hari Keterlambatan Lewat Jatuh Tempo", "Kontrak & Tagihan", "DB KostKu (invoices due_date vs snapshot)"),
+        ("Daily_Late_Fee_IDR", "Tarif Denda Harian Dunning (Rp/Hari)", "Kontrak & Tagihan", "Kebijakan Dunning KostKu (dunningSettings)"),
+        ("Tenure_Months", "Lama Menetap Penghuni (Bulan)", "Kontrak & Tagihan", "DB KostKu (tenants.check_in_date)"),
+        ("Basic_Living_Cost", "Biaya Pokok Hidup KHL Regional (Rp)", "Kontrak & Tagihan", "Auto Hitung: Bapanas RI 7 Pangan + World Bank CPI"),
+        ("Payment_Channel", "Kanal Pembayaran (QRIS / VA / Tunai)", "Kontrak & Tagihan", "DB KostKu (transactions.channel)"),
+        ("Kantin_Tx_Count", "Frekuensi Transaksi Kantin / Partner", "Kontrak & Tagihan", "DB KostKu (pos_orders & partner_orders)"),
+        ("Kantin_Spend_IDR", "Total Belanja Kantin Bulanan (Rp)", "Kontrak & Tagihan", "DB KostKu (pos_orders.total_idr)"),
+        ("Occupation_Status", "Status Pekerjaan (Tetap/Mhs/Wirausaha/Informal)", "Kamar, IoT & Fasilitas", "Input Profil Penghuni / DB KostKu (tenants)"),
+        ("Room_Type", "Tipe Kamar (Kamar AC / Non-AC)", "Kamar, IoT & Fasilitas", "Input / DB KostKu (rooms.type)"),
+        ("Room_Size_Sqm", "Luas Kamar Kost (m2)", "Kamar, IoT & Fasilitas", "Input / DB KostKu (rooms.size_sqm)"),
+        ("Electricity_Model", "Skema Listrik (Token Mandiri / All-Inclusive)", "Kamar, IoT & Fasilitas", "Input / DB KostKu (rooms.electricity_model)"),
+        ("PLN_Tariff_Group", "Golongan Tarif PLN (900VA/1300VA/2200VA/3500VA)", "Kamar, IoT & Fasilitas", "Regulasi Resmi PLN Permen ESDM No. 7/2024"),
+        ("Monthly_Kwh_Estimate", "Konsumsi Listrik Bulanan (kWh)", "Kamar, IoT & Fasilitas", "IoT Smart Meter PLN / Estimasi Kamar"),
+        ("Declared_Appliances_Count", "Jumlah Elektronik Tambahan Kamar", "Kamar, IoT & Fasilitas", "Input Deklarasi Penghuni (Katalog KostKu)"),
+        ("Appliance_Extra_Fee_IDR", "Biaya Tambahan Elektronik Kamar (Rp)", "Kamar, IoT & Fasilitas", "Auto Hitung dari Katalog Elektronik KostKu"),
+        ("Open_Complaints_Count", "Jumlah Komplain Fasilitas Aktif", "Kamar, IoT & Fasilitas", "DB KostKu (complaints status=open)"),
+        ("Facility_Review_Score", "Skor Ulasan Fasilitas Kamar (1,0–5,0)", "Kamar, IoT & Fasilitas", "DB KostKu (reviews.rating)"),
+        ("SmartLock_Access_Count", "Frekuensi Akses Pintu SmartLock (30 Hari)", "Kamar, IoT & Fasilitas", "IoT SmartLock Log DB (smartLocks 30d)"),
+        ("Overnight_Guest_Nights", "Jumlah Malam Tamu Menginap", "Kamar, IoT & Fasilitas", "DB KostKu (guestLogs · Rp 25.000/mlm)"),
+        ("Inspection_Damage_Est_IDR", "Estimasi Kerusakan Inspeksi Kamar (Rp)", "Kamar, IoT & Fasilitas", "DB KostKu (inspections.damage_est_idr)"),
+        ("DXY_Index", "Indeks Dolar AS Global (DXY)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (DX-Y.NYB)"),
+        ("USD_IDR_Rate", "Kurs Nilai Tukar USD/IDR (Rp)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (USDIDR=X) & ECB"),
+        ("JPY_Vol_Idx", "Indeks Volatilitas USD/JPY 20-Hari (%)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (JPY=X 20D Vol)"),
+        ("IHSG_Composite", "Indeks Harga Saham Gabungan (^JKSE)", "Makro & Pangan", "Auto Live Fetch: Yahoo Finance (^JKSE)"),
+        ("Local_Temp_C", "Suhu Udara Lokal Lokasi Kost (°C)", "Makro & Pangan", "Auto Live Fetch: Open-Meteo API (Lat/Lng Maps)"),
+        ("Local_Humidity_Pct", "Kelembapan Udara Lokal (% RH)", "Makro & Pangan", "Auto Live Fetch: Open-Meteo API (Lat/Lng Maps)"),
+        ("Rice_Price_IDR", "Harga Beras Medium Regional (Rp/Kg)", "Makro & Pangan", "Auto Live Fetch: Bapanas RI Panel Harga (city_id)"),
+        ("Egg_Price_IDR", "Harga Telur Ayam Ras Regional (Rp/Kg)", "Makro & Pangan", "Auto Live Fetch: Bapanas RI Panel Harga (city_id)"),
+        ("Inflation_CPI_Pct", "Tingkat Inflasi Tahunan CPI Indonesia (%)", "Makro & Pangan", "Auto Live Fetch: World Bank CPI Indonesia"),
+    ]
+
+    all_inp_rows = [["No", "Nama Input (Kolom & Label)", "Kelompok", "Dari Mana Dapatnya (Sumber)", "Bobot Level-3 / Beta"]]
+    for idx, (col, lbl, grp, src) in enumerate(input_catalog_specs, start=1):
+        num_key = f"num__{col}"
+        if num_key in fi_by_key:
+            fi = fi_by_key[num_key]
+            imp_str = f"{fi.get('importance_pct', 0):.2f}%"
+            sw = fi.get("surrogate_weight")
+            b_str = f" (beta {sw:+.3f})" if sw is not None else " (Tiny-GBDT)"
+            w_text = imp_str + b_str
+        else:
+            # Categorical feature: sum importance of OHE dummy columns
+            cat_prefix = f"cat__{col}_"
+            cat_imp = sum(
+                float(fi.get("importance_pct", 0.0))
+                for k, fi in fi_by_key.items()
+                if k.startswith(cat_prefix)
+            )
+            cat_betas = [
+                f"{k.replace(cat_prefix, '')}: {w:+.2f}"
+                for k, w in es_weights.items()
+                if k.startswith(cat_prefix) and abs(w) >= 0.02
+            ]
+            w_text = f"{cat_imp:.2f}% (OHE)" + (f" [{', '.join(cat_betas[:2])}]" if cat_betas else "")
+        all_inp_rows.append([str(idx), f"<b>{col}</b><br/>{lbl}", grp, src, w_text])
+
+    story.append(Paragraph("3.6 Daftar Lengkap 36 Input: Nama, Sumber Data, Kelompok & Bobot Model", style_h3))
+    story.append(
+        _styled_table(
+            all_inp_rows,
+            [page_w * 0.045, page_w * 0.275, page_w * 0.16, page_w * 0.32, page_w * 0.20],
+            font_size=6.6,
+        )
+    )
+    story.append(Spacer(1, 4))
+
     # BAB 4: ABLATION, BENCHMARK, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL
     story.append(Paragraph("BAB 4 · ABLATION, BENCHMARK 6 MODEL, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL", style_h2))
     story.append(Paragraph("4.1 Ablation Study Tahap Fitur (Holdout 200.000 Baris)", style_h3))
