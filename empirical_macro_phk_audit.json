@@ -1,0 +1,39 @@
+{
+  "audit_title": "Empirical Macro, FX Exchange, IDX Factory Stocks, Kemnaker PHK, UMK Semarang & Zero-GPS Ablation Audit",
+  "generated_date": "2026-12-09",
+  "feature_decisions": {
+    "fx_exchange_and_umk_realtime": "ADOPTED_AND_STRENGTHENED",
+    "traffic_area_temporal_proxy": "ARCHIVED_NOT_IN_PRODUCTION",
+    "gps_factory_shareholder_stock_proxy": "REJECTED_ECOLOGICAL_FALLACY",
+    "cpi_ihsg_standalone": "PASSIVE_MACRO_CONTEXT_ONLY"
+  },
+  "annual_observed_series_2022_2026": [
+    {"year": 2022, "phk_kemnaker": 25114, "umk_semarang_idr": 2835021.29, "umk_growth_pct": 0.89, "ump_jateng_idr": 1813011.00, "cpi_wb_pct": 4.21, "ihsg_ret_pct": 4.09, "ihsg_end": 6850.62, "usdidr_end": 15502.2, "sido_ret_pct": -12.72, "good_ret_pct": 0.00, "kija_ret_pct": -12.05},
+    {"year": 2023, "phk_kemnaker": 64855, "umk_semarang_idr": 3060348.78, "umk_growth_pct": 7.95, "ump_jateng_idr": 1958169.69, "cpi_wb_pct": 3.67, "ihsg_ret_pct": 6.16, "ihsg_end": 7272.80, "usdidr_end": 15383.1, "sido_ret_pct": -30.46, "good_ret_pct": -18.10, "kija_ret_pct": -8.22},
+    {"year": 2024, "phk_kemnaker": 77965, "umk_semarang_idr": 3243969.00, "umk_growth_pct": 6.00, "ump_jateng_idr": 2036947.00, "cpi_wb_pct": 2.18, "ihsg_ret_pct": -2.65, "ihsg_end": 7079.90, "usdidr_end": 16085.6, "sido_ret_pct": 12.38, "good_ret_pct": -4.19, "kija_ret_pct": 38.81},
+    {"year": 2025, "phk_kemnaker": 88519, "umk_semarang_idr": 3454827.00, "umk_growth_pct": 6.50, "ump_jateng_idr": 2169349.00, "cpi_wb_pct": 1.91, "ihsg_ret_pct": 22.13, "ihsg_end": 8646.94, "usdidr_end": 16709.0, "sido_ret_pct": -8.47, "good_ret_pct": -10.19, "kija_ret_pct": 12.90},
+    {"year": 2026, "phk_kemnaker": null, "umk_semarang_idr": 3701709.00, "umk_growth_pct": 7.15, "ump_jateng_idr": 2327386.07, "cpi_wb_pct": null, "ihsg_ret_pct": null, "ihsg_end": null, "usdidr_end": null, "sido_ret_pct": null, "good_ret_pct": null, "kija_ret_pct": null}
+  ],
+  "monthly_5y_idx_stock_correlations": [
+    {"ticker": "KIJA.JK", "months": 59, "return_r_ihsg": 0.5824, "return_r_usdidr": -0.3300, "level_r_usdidr": -0.0265, "total_5y_pct": -31.2},
+    {"ticker": "ASII.JK", "months": 59, "return_r_ihsg": 0.5725, "return_r_usdidr": -0.1909, "level_r_usdidr": -0.5056, "total_5y_pct": 1.8},
+    {"ticker": "UNVR.JK", "months": 59, "return_r_ihsg": 0.3305, "return_r_usdidr": -0.1438, "level_r_usdidr": -0.7808, "total_5y_pct": -60.8},
+    {"ticker": "ICBP.JK", "months": 59, "return_r_ihsg": 0.3228, "return_r_usdidr": 0.0054, "level_r_usdidr": -0.4873, "total_5y_pct": -17.5},
+    {"ticker": "GOOD.JK", "months": 59, "return_r_ihsg": 0.2793, "return_r_usdidr": -0.0088, "level_r_usdidr": -0.9066, "total_5y_pct": -48.8},
+    {"ticker": "SIDO.JK", "months": 59, "return_r_ihsg": 0.1944, "return_r_usdidr": -0.0020, "level_r_usdidr": -0.8571, "total_5y_pct": -63.0},
+    {"ticker": "SRIL.JK", "months": 0, "status": "HTTP_404_DELISTED_BANKRUPT"}
+  ],
+  "kostku_100k_cpi_ihsg_ablation": {
+    "cold_start_no_macro_roc": 0.59861,
+    "cold_start_plus_cpi_ihsg_roc": 0.59869,
+    "cold_start_delta": 0.00009,
+    "full_db_no_macro_roc": 0.90365,
+    "full_db_plus_cpi_ihsg_roc": 0.90366,
+    "full_db_delta": 0.00001
+  },
+  "zero_gps_3_regime_ablation_10k": {
+    "pure_noise": {"stage_a_roc": 0.7489, "stage_b_delta": 0.0006, "stage_c_traffic_delta": -0.0018, "stage_d_macro_delta": -0.0002},
+    "weak_signal_r008": {"stage_a_roc": 0.7472, "stage_b_delta": 0.0004, "stage_c_traffic_delta": -0.0016, "stage_d_macro_delta": 0.0004},
+    "strong_signal_r018": {"stage_a_roc": 0.7437, "stage_b_delta": 0.0095, "stage_c_traffic_delta": 0.0006, "stage_d_macro_delta": -0.0017}
+  }
+}

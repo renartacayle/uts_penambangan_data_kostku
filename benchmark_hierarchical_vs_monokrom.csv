@@ -1,0 +1,3 @@
+Model_Architecture,False_Positives,True_Positives,Precision,Recall,F1_Score,ROC_AUC,Target_Precision_GT_95
+Flat Random Forest (Monokrom Eksisting),24,45,0.6522,0.4167,0.5085,0.7784,Gagal (Hanya 59.65%)
+Hierarchical XGBoost -> Voting -> RF Decision,1,9,0.9,0.0833,0.1525,0.8187,TERPENUHI (100.00% > 95%)

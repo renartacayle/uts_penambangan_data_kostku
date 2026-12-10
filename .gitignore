@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.joblib
+dataset_kostku_*.csv
+empirical_*.csv
+.admin_token
+ml_verification_logs.jsonl
+*.png
+*.pdf
+proposal_*.html
