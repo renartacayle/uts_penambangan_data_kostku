@@ -288,6 +288,7 @@ def build_pdf() -> None:
         ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) hingga 58 fitur tanpa target leakage."],
         ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris (25,52% default, 8% tail-stress makro, 6% ekor sewa) -> 3-Fold OOF training (XGBoost Env 0,25 + Fin 0,75 -> Meta-RF; Cold-Start Platt Monotonic) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (75 Full-DB + 30 Cold-Start trees)."],
         ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori (Composite Meta 45,00% + Tagihan/Kontrak 42,78% + IoT 7,47% + Makro/Pangan 4,75%) atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, dan feedback outcome nyata."],
+        ["5. UX Dashboard Live (riuph.me)", "12 field operasional KostKu terbuka untuk input manual, 7 telemetri API live (FX/IHSG/Bapanas/Cuaca/UMK) terkunci Read-Only, kalkulasi eksplisit via tombol Calculate dengan animasi loading bertahap adaptif kecepatan WiFi/jaringan (5,5–18,0 dtk), serta tombol catat outcome (Lunas/Nunggak)."],
     ]
     story.append(_styled_table(ai_flow_rows, [page_w * 0.27, page_w * 0.73]))
     story.append(Spacer(1, 5))
