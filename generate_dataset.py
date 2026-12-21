@@ -412,8 +412,11 @@ def generate_scaled_cohort(target_rows: int = 1_000_000, seed: int = 42) -> pd.D
         + 0.92 * late_hist
         + 0.18 * np.maximum(0, days_past_due - KOSTKU_GRACE_PERIOD_DAYS)
         - 0.95 * paid_ratio
-        + 2.05 * np.maximum(0.0, bill_to_income - 0.38)
+        + 2.80 * np.maximum(0.0, bill_to_income - 0.35)
         + 1.45 * cash_deficit_ratio
+        + 2.15 * np.maximum(0.0, cash_deficit_ratio)
+        + 2.40 * np.maximum(0.0, cash_deficit_ratio - 0.15)
+        + 2.20 * _sigmoid((cash_deficit_ratio - 0.10) * 10.0) * np.maximum(0.0, bill_to_income - 0.45) * 4.0
         + 0.24 * dependents_count
         + 0.015 * np.maximum(0.0, commute_distance_km - 8.0)
         + funding_risk

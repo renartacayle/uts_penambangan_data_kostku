@@ -679,6 +679,16 @@ def api_verification_log():
     try:
         body = request.get_json(silent=True) or {}
         log_id = str(body.get("log_id") or uuid.uuid4())
+        raw_input_payload = body.get("input_payload")
+        sanitized_input_payload = None
+        if isinstance(raw_input_payload, dict):
+            sanitized_input_payload = {
+                k: v
+                for k, v in raw_input_payload.items()
+                if isinstance(k, str)
+                and not k.startswith("_")
+                and isinstance(v, (int, float, str, bool))
+            }
         record = {
             "log_id": log_id,
             "created_at_iso": str(body.get("created_at_iso") or datetime.now(timezone.utc).isoformat()),
@@ -694,6 +704,7 @@ def api_verification_log():
             "tier_title": str(body.get("tier_title") or ""),
             "tier_badge": str(body.get("tier_badge") or "success"),
             "engine": str(body.get("engine") or "Edge Calibrated Engine"),
+            "input_payload": sanitized_input_payload,
             "actual_outcome": None,
             "ml_verification_only": True,
             "public_display": False,

@@ -2385,6 +2385,7 @@ def build_realtime_training_dataframe(
     ops_records = extract_kostku_operational_records(macro=macro, weather=weather)
 
     db_rows: List[Dict[str, Any]] = []
+    verified_human_rows = 0
     if include_db_labeled:
         for rec in ops_records:
             if rec["observed_label"] is not None:
@@ -2395,15 +2396,39 @@ def build_realtime_training_dataframe(
                         "Payment_Status": int(rec["observed_label"]),
                     }
                 )
+        v_log_path = BASE_DIR / "ml_verification_logs.jsonl"
+        if v_log_path.exists():
+            try:
+                with open(v_log_path, "r", encoding="utf-8") as vf:
+                    for line in vf:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            entry = json.loads(line)
+                        except Exception:
+                            continue
+                        ao = entry.get("actual_outcome")
+                        inp = entry.get("input_payload")
+                        if ao in (0, 1) and isinstance(inp, dict):
+                            norm_df = ensure_kostku_columns(pd.DataFrame([inp]))
+                            row_dict = norm_df.iloc[0].to_dict()
+                            row_dict["Tenant_ID"] = f"VER-{str(entry.get('log_id', '0'))[:8]}"
+                            row_dict["Payment_Status"] = int(ao)
+                            db_rows.append(row_dict)
+                            verified_human_rows += 1
+            except Exception:
+                pass
 
     if db_rows:
-        df_db = pd.DataFrame(db_rows)
+        df_db = ensure_kostku_columns(pd.DataFrame(db_rows))
     else:
         df_db = pd.DataFrame(columns=list(base_df.columns))
 
     meta = {
         "base_rows": int(len(base_df)),
         "kostku_db_labeled_rows": int(len(db_rows)),
+        "verified_human_rows": int(verified_human_rows),
         "total_operational_tenants": int(len(ops_records)),
         "macro": macro,
         "weather": weather,
