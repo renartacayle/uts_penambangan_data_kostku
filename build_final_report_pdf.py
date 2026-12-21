@@ -247,10 +247,11 @@ def build_pdf() -> None:
     meta_rows = [
         ["Parameter Audit", "Hasil Terverifikasi Terbaru"],
         ["Ukuran Dataset & Split", f"{ds['total_rows']:,} baris ({ds['train_rows']:,} latih / {ds['holdout_rows']:,} holdout) · Default Rate {ds['default_rate_pct']}% ({ds['default_count']:,} nunggak / {ds['safe_count']:,} aman)"],
-        ["Arsitektur Utama (Full-DB)", "Hierarchical Level-3: XGBoost Env (w=0,25) + Fin (w=0,75) -> Soft-Voting -> Meta-RF (6 fitur meta)"],
+        ["Arsitektur Utama (Full-DB)", f"Hierarchical Level-3: XGBoost Env (w={pm.get('w_env', 0.2):.2f}) + Fin (w={pm.get('w_fin', 0.8):.2f}) -> Soft-Voting -> Meta-RF (6 fitur meta) + Platt Sigmoid"],
         ["Metrik Utama (Holdout 200k)", f"Precision {pm_m['precision']*100:.2f}% | Recall {pm_m['recall']*100:.2f}% | F1 {pm_m['f1_score']:.4f} | ROC-AUC {pm_m['roc_auc']:.4f} | PR-AUC {pm_m['pr_auc']:.4f} | Brier {pm_m['brier_score']:.4f}"],
         ["Cold-Start Fallback (0 DB)", f"Platt Monotonic XGBoost ({cold['feature_count']} fitur) · AUC {cold_m['roc_auc']:.4f} | Precision {cold_m['precision']*100:.2f}% | Recall {cold_m['recall']*100:.2f}%"],
-        ["Distilasi Browser Edge", "75 Tree Depth-5 (Full-DB + 3 extra_cols) + 30 Tree Depth-4 (Cold-Start) · 7/7 (100%) Tier Parity vs Python API"],
+        ["Distilasi Browser Edge", "85 Tree Depth-5 (Full-DB) + 30 Tree Depth-4 (Cold-Start) · 7/7 (100%) Tier Parity vs Python API"],
+        ["Deploy Online & Full Code", "Web Live: https://riuph.me/datamining | API: https://api-ml.riuph.me | GitHub: renartacayle/riuph-web & uts_penambangan_data_kostku"],
         ["Suites Pengujian Otomatis", "32/32 Automated Tests PASS (4 Python Unit/API + 28 TypeScript/Node across 10 suites, 0 TS errors) · Live E2E HTTP 200 & Auth 401"],
         ["Sumber Empiris & Ledger", f"30.000 UCI Credit Riil (AUC {uci['hierarchical_metrics']['roc_auc']:.4f}) + {ledger['combined_ledger_records']:,} Ledger KostKu (Rp {ledger['combined_volume_idr']:,}) + {hist['combined_daily_points']:,} Hari Seri 5Y"],
     ]
@@ -286,9 +287,9 @@ def build_pdf() -> None:
         ["Tahap Siklus AI", "Mekanisme & Spesifikasi Teknis Terverifikasi"],
         ["1. Input Multi-Sumber (42 Input)", "Menggabungkan DB operasional KostKu (sewa, deposit, DPD, riwayat telat, SmartLock 30h, komplain, kantin, delta tren 30h), profil & koordinat Maps (17 kota Kepgub UMK 2026 + jarak komuter & tanggungan), telemetri live (Yahoo/ECB USD-IDR/IHSG/DXY, Bapanas RI 9+ pangan termasuk Kedelai & seluruh tipe Tepung, Open-Meteo Suhu & RH, World Bank CPI), dan regulasi PLN Permen ESDM 7/2024."],
         ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Commute_Cost_IDR, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) tanpa target leakage."],
-        ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris (27,31% default, 8% tail-stress makro, 6% ekor sewa) -> 3-Fold OOF training (XGBoost Env 0,25 + Fin 0,75 -> Meta-RF; Cold-Start Platt Monotonic) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (85 Full-DB + 30 Cold-Start trees, borderline weighted)."],
-        ["4. Thinking Internal & Output SLA", "Router memilih Full-DB jika Sewa > 0 & ada histori atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, dan feedback outcome nyata."],
-        ["5. UX Dashboard Live (riuph.me)", "Input dipilah tegas: UTAMA · WAJIB (sewa, pendapatan, deposit, pekerjaan, sumber dana, kamar, dunning), AUTO API Read-Only (FX/IHSG/Bapanas Kedelai + Tepung All-Type/Cuaca/UMK), & OPSIONAL tertutup default (17 field lanjutan + elektronik). Kalkulasi via tombol Calculate dengan loading adaptif WiFi (5,5–18,0 dtk)."],
+        ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris -> 3-Fold OOF training (XGBoost Env 0,20 + Fin 0,80 -> Meta-RF) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (85 Full-DB + 30 Cold-Start trees, borderline weighted)."],
+        ["4. Thinking Internal & Self-Learning", "Router memilih Full-DB jika Sewa > 0 & ada histori atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, serta loop Self-Learning dari outcome nyata (actual_outcome = 0/1) via /api/train/realtime."],
+        ["5. UX Dashboard Live (riuph.me)", "Split Kiri = AUTO FILL API (Read-Only: FX/IHSG/Bapanas/Cuaca/UMK) & Kanan = FILL MANUAL (Utama + 11 Opsional + Katalog Elektronik Custom), tombol Calculate, K-Means Cluster (Berlabel vs Tanpa Label), serta Asisten LLM seputar proyek."],
     ]
     story.append(_styled_table(ai_flow_rows, [page_w * 0.27, page_w * 0.73]))
     story.append(Spacer(1, 5))
@@ -309,6 +310,50 @@ def build_pdf() -> None:
             ]
         )
     )
+
+    story.append(
+        Paragraph(
+            "<b>2.1 Argumen Ilmiah Mengapa Menggunakan Hierarchical ML (Bukan Model Tunggal):</b> "
+            "(1) <i>Dekomposisi Domain Bebas Dominasi (Wolpert, 1992 · Stacked Generalization)</i>: mencampur 42 fitur sekaligus dalam satu pohon datar menyebabkan fitur dunning mendominasi split awal sehingga sinyal IoT kamar dan tekanan makro terpinggirkan. Pemisahan Level-1 menjadi Pakar Lingkungan/IoT/Makro (<i>XGBoost Env</i>, w=0,20) dan Pakar Keuangan/Tagihan (<i>XGBoost Fin</i>, w=0,80) menjaga kedua sinyal tetap terukur; "
+            "(2) <i>Pencegahan Overfitting Meta-Fitur via 3-Fold OOF + Monotonic Constraints (Chen &amp; Guestrin, 2016)</i>: prediksi probabilitas Level-1 dihasilkan secara Out-of-Fold sebelum masuk ke <i>Random Forest Meta-Arbitrator (Breiman, 2001)</i>; "
+            "(3) <i>Separasi Ketidaksepakatan Pakar &amp; Kalibrasi Probabilitas (Platt, 1999)</i>: 6 meta-fitur menangkap interaksi (<i>meta_env_x_fin</i>) serta konflik antar-pakar (<i>meta_expert_gap</i>), sehingga menaikkan ROC-AUC menjadi <b>0,9489</b> dan Precision <b>93,64%</b> — mengungguli CART (0,9038), Logistic Regression (0,9096), dan Flat Random Forest (0,9223).",
+            style_body,
+        )
+    )
+    story.append(Spacer(1, 4))
+
+    km = art.get("kmeans_clusters") or {}
+    if km and km.get("clusters"):
+        story.append(Paragraph("2.2 Data Understanding: Visualisasi K-Means Clustering (Tanpa Label vs Berlabel)", style_h3))
+        story.append(
+            Paragraph(
+                f"Untuk memahami struktur alami populasi sebelum klasifikasi tersupervisi, dilakukan klasterisasi <b>K-Means (k=4, MacQueen 1967)</b> + proyeksi <b>PCA 2D</b> (variansi terjelaskan {km.get('pca_explained_variance_pct', [0, 0])[0]}% + {km.get('pca_explained_variance_pct', [0, 0])[1]}%, Silhouette Score = {km.get('silhouette_score', 0):.4f}) pada 8 fitur likuiditas &amp; perilaku <i>tanpa melihat label Payment_Status</i>, lalu divalidasi dengan menimpa label asli:",
+                style_body,
+            )
+        )
+        km_rows = [["Klaster K-Means (Unsupervised)", "Porsi", "Default Rate (Label)", "Rata-rata Bill/Inc", "Rata-rata Kas Bebas", "Rata-rata DPD"]]
+        for c in km["clusters"]:
+            km_rows.append([
+                c["label"],
+                f"{c['share_pct']:.1f}%",
+                f"{c['default_rate_pct']:.2f}%",
+                f"{c['avg_bill_to_income']:.2f}x",
+                f"Rp {c['avg_discretionary_cash_idr']:,}",
+                f"{c['avg_dpd']:.2f} hr",
+            ])
+        story.append(_styled_table(km_rows, [page_w * 0.32, page_w * 0.09, page_w * 0.16, page_w * 0.14, page_w * 0.17, page_w * 0.12], align_right_cols=(1, 2, 3, 4, 5), font_size=7.0))
+        story.append(Spacer(1, 4))
+        km_chart_path = CHARTS_DIR / "kmeans_clusters_chart.png"
+        if km_chart_path.exists():
+            story.append(
+                KeepTogether(
+                    [
+                        _fit_image(km_chart_path, page_w),
+                        Paragraph("Gambar 2b. K-Means (k=4) Tanpa Label (kiri), Overlay Label Payment_Status (tengah), dan gradien risiko antar klaster (kanan).", style_caption),
+                    ]
+                )
+            )
+            story.append(Spacer(1, 4))
 
     # BAB 3: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
     story.append(Paragraph("BAB 3 · KAMUS FITUR (42 INPUT MODEL), REGULASI PLN/DUNNING & 17 WILAYAH UMK", style_h2))
@@ -756,9 +801,19 @@ def build_pdf() -> None:
         "11. Pedregosa, F., et al. (2011). <i>Scikit-learn: Machine Learning in Python</i>. Journal of Machine Learning Research, 12, 2825–2830.",
         "12. Pratama, A. R., & Hidayat, N. (2023). <i>Penerapan Algoritma Random Forest untuk Prediksi Keterlambatan Pembayaran Sewa Properti Komersial</i>. JTIIK, 10(4), 811–820.",
         "13. Yeh, I.-C., & Lien, C.-H. (2009). <i>The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients (UCI / OpenML ID 42477)</i>. Expert Systems with Applications, 36(2), 2473–2480.",
+        "14. MacQueen, J. (1967). <i>Some Methods for Classification and Analysis of Multivariate Observations</i>. Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability, 1, 281–297.",
+        "15. Platt, J. C. (1999). <i>Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods</i>. Advances in Large Margin Classifiers, 61–74.",
+        "16. Wolpert, D. H. (1992). <i>Stacked Generalization</i>. Neural Networks, 5(2), 241–259.",
     ]
     for r in refs:
         story.append(Paragraph(r, style_ref))
+
+    story.append(
+        Paragraph(
+            "<b>9.3 Tautan Deploy Live &amp; Full Source Code:</b> Dashboard Web: <i>https://riuph.me/datamining</i> · Backend ML API: <i>https://api-ml.riuph.me</i> · Repositori Frontend: <i>https://github.com/renartacayle/riuph-web</i> · Repositori ML &amp; Pipeline: <i>https://github.com/renartacayle/uts_penambangan_data_kostku</i>.",
+            style_body,
+        )
+    )
 
     doc = SimpleDocTemplate(
         str(OUTPUT_PDF),

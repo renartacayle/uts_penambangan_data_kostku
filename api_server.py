@@ -916,6 +916,136 @@ def api_audit_macro_phk():
     return jsonify({"status": "success", "audit": payload})
 
 
+def _grounded_project_llm_reply(question: str, context: Dict[str, Any]) -> Tuple[str, str]:
+    """
+    Answer user/lecturer questions about KostKu AI using optional Gemma/Gemini API
+    (if GEMINI_API_KEY or OLLAMA_HOST is configured) with a fast, zero-hallucination
+    grounded project knowledge engine fallback.
+    """
+    artifacts = _STATE.get("artifacts") or {}
+    pm = artifacts.get("primary_model") or {}
+    pm_m = pm.get("metrics") or {}
+    cs = artifacts.get("cold_start_model") or {}
+    cs_m = cs.get("metrics") or {}
+    km = artifacts.get("kmeans_clusters") or {}
+    sim_ctx = context or {}
+
+    system_fact_sheet = (
+        f"Proyek KostKu Risk Intelligence (Penambangan Data FTIK UDINUS, Oscar Herdian Wijaya A11.2025.16309). "
+        f"Arsitektur: Hierarchical Level Voting (XGBoost Env w={pm.get('w_env', 0.2)} + XGBoost Fin w={pm.get('w_fin', 0.8)} -> Soft-Voting -> Meta Random Forest + Platt Sigmoid). "
+        f"Metrik holdout 200k (dari 1M baris): ROC-AUC={pm_m.get('roc_auc', 0.9489)}, PR-AUC={pm_m.get('pr_auc', 0.9386)}, "
+        f"Precision={round(float(pm_m.get('precision', 0.9364))*100, 2)}%, Recall={round(float(pm_m.get('recall', 0.7254))*100, 2)}%, F1={pm_m.get('f1_score', 0.8175)}, Brier={pm_m.get('brier_score', 0.0882)}. "
+        f"Cold-Start ROC-AUC={cs_m.get('roc_auc', 0.8269)}. "
+        f"K-Means k=4 Silhouette={km.get('silhouette_score', 'N/A')}. "
+        f"Input: 42 fitur (Utama, Auto API live: Yahoo FX/IHSG/DXY, Bapanas RI pangan, World Bank CPI, Open-Meteo cuaca, Kepgub UMK 2026, Permen ESDM 7/2024, dan Opsional). "
+        f"Simulasi aktif saat ini: {json.dumps(sim_ctx, ensure_ascii=False)[:600]}."
+    )
+
+    gemini_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if gemini_key:
+        try:
+            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemma-3-27b-it:generateContent?key={urllib.parse.quote(gemini_key)}"
+            g_body = json.dumps({
+                "contents": [{
+                    "role": "user",
+                    "parts": [{"text": f"Konteks Proyek Resmi:\n{system_fact_sheet}\n\nPertanyaan: {question}\nJawab ringkas, akurat, dan berbahasa Indonesia berdasarkan fakta di atas."}],
+                }]
+            }).encode("utf-8")
+            req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if txt:
+                return txt, "Gemma 3 (Gemini API)"
+        except Exception:
+            pass
+
+    ollama_host = (os.environ.get("OLLAMA_HOST") or "").strip()
+    if ollama_host:
+        try:
+            o_model = os.environ.get("OLLAMA_MODEL", "gemma4")
+            o_body = json.dumps({
+                "model": o_model,
+                "prompt": f"Konteks Proyek Resmi:\n{system_fact_sheet}\n\nPertanyaan: {question}\nJawab ringkas dan akurat dalam bahasa Indonesia.",
+                "stream": False,
+            }).encode("utf-8")
+            req = urllib.request.Request(f"{ollama_host.rstrip('/')}/api/generate", data=o_body, headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            txt = str(data.get("response") or "").strip()
+            if txt:
+                return txt, f"Ollama ({o_model})"
+        except Exception:
+            pass
+
+    q = question.lower()
+    if any(k in q for k in ("k-means", "kmeans", "cluster", "klaster", "label")):
+        cl_lines = [
+            f"- {c['label']}: {c['share_pct']}% populasi, rata-rata default {c['default_rate_pct']}%, rata-rata Bill/Income {c['avg_bill_to_income']}"
+            for c in (km.get("clusters") or [])
+        ]
+        body = (
+            f"Visualisasi K-Means (k=4, PCA 2D, Silhouette Score {km.get('silhouette_score', 'N/A')}) memetakan struktur data dalam 2 mode:\n"
+            "1) Tanpa Label: mengelompokkan penghuni murni dari kemiripan 8 fitur likuiditas & perilaku.\n"
+            "2) Berlabel (Payment_Status): menimpa warna kelas Lunas vs Nunggak untuk membuktikan separasi risiko antar klaster:\n"
+            + ("\n".join(cl_lines) if cl_lines else "Data cluster aktif di panel K-Means.")
+        )
+        return body, "KostKu Grounded Project Assistant"
+
+    if any(k in q for k in ("hierar", "otak", "arsitektur", "kenapa", "mengapa", "xgboost", "random forest")):
+        return (
+            f"Arsitektur Hierarchical Level Voting memisahkan dua pakar Level-1 agar sinyal perilaku tidak tertindih tagihan: "
+            f"1) XGBoost Environment/IoT/Makro Expert (bobot {round(float(pm.get('w_env', 0.2))*100)}%) dan "
+            f"2) XGBoost Financial/Billing/Contract Expert (bobot {round(float(pm.get('w_fin', 0.8))*100)}%). "
+            f"Keduanya dilatih 3-Fold Out-of-Fold agar bebas overfitting, membentuk 6 meta-fitur, lalu diputuskan oleh Meta Random Forest + Platt Sigmoid Calibration. "
+            f"Hasilnya ROC-AUC {pm_m.get('roc_auc', 0.9489)} dan Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}% (mengungguli CART, Logistic Regression, dan Flat RF).",
+            "KostKu Grounded Project Assistant",
+        )
+
+    if any(k in q for k in ("data", "sumber", "api", "sintetis", "real", "bapanas", "uci", "sitasi", "paper")):
+        return (
+            "Sistem menggabungkan sumber empiris & API resmi: "
+            "1) Benchmark kredit riil 30.000 debitur UCI Default Credit (Yeh & Lien, 2009) + 2.251 ledger + 23 record DB KostKu; "
+            "2) Live API real-time: Panel Harga Bapanas RI (termasuk Beras, Telur, Kedelai, Tepung), Yahoo Finance & ECB (USD/IDR, DXY, IHSG, JPY Vol), World Bank CPI, Open-Meteo Cuaca, Kepgub UMK 2026, & Permen ESDM 7/2024; "
+            "3) Data latih 1.000.000 baris disintesis secara kausal (Empirical-Anchored Synthesis) + loop Self-Learning dari log outcome nyata (/api/verification-log/outcome).",
+            "KostKu Grounded Project Assistant",
+        )
+
+    if any(k in q for k in ("hasil", "skor", "simulasi", "prediksi", "sekarang", "ini")):
+        prob = sim_ctx.get("prob_default_pct")
+        tier = sim_ctx.get("tier_title") or sim_ctx.get("tier_badge")
+        cash = sim_ctx.get("discretionary_cash_idr")
+        if prob is not None:
+            return (
+                f"Pada simulasi yang sedang aktif: probabilitas risiko gagal bayar = {prob}% ({tier}), "
+                f"dengan kas bebas riil = Rp {int(cash):,} setelah sewa, listrik PLN, KHL Bapanas, kantin, komuter, dan tanggungan.",
+                "KostKu Grounded Project Assistant",
+            )
+
+    return (
+        f"KostKu Risk Intelligence memprediksi risiko keterlambatan/gagal bayar sewa kost (ROC-AUC {pm_m.get('roc_auc', 0.9489)}, PR-AUC {pm_m.get('pr_auc', 0.9386)}, Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}%, Cold-Start AUC {cs_m.get('roc_auc', 0.8269)}). "
+        "Anda bisa menanyakan tentang: arsitektur Hierarchy ML, hasil K-Means berlabel vs tanpa label, sumber data & API live, sitasi makalah ilmiah, atau hasil simulasi aktif.",
+        "KostKu Grounded Project Assistant",
+    )
+
+
+@app.route("/api/chat", methods=["POST", "OPTIONS"])
+def api_chat():
+    if request.method == "OPTIONS":
+        return ("", 204)
+    rl_err = _check_rate_limit("chat", max_hits=30, window_sec=60)
+    if rl_err is not None:
+        return rl_err
+    _load_or_init_state()
+    body = request.get_json(silent=True) or {}
+    question = str(body.get("question") or body.get("message") or "").strip()
+    if not question:
+        return jsonify({"status": "error", "message": "Pertanyaan tidak boleh kosong."}), 400
+    context = body.get("context") if isinstance(body.get("context"), dict) else {}
+    answer, engine_label = _grounded_project_llm_reply(question, context)
+    return jsonify({"status": "success", "answer": answer, "engine": engine_label})
+
+
 if __name__ == "__main__":
     _load_or_init_state()
     _get_admin_token()

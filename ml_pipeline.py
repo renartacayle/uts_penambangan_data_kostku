@@ -2768,6 +2768,119 @@ def refresh_distilled_surrogates(sample_rows: int = 120_000) -> Dict[str, Any]:
     }
 
 
+def compute_kmeans_cluster_summary(
+    df_raw: pd.DataFrame,
+    sample_size: int = 3000,
+    plot_points: int = 240,
+    n_clusters: int = 4,
+    random_state: int = 42,
+) -> Dict[str, Any]:
+    """
+    Fit K-Means (k=4) + 2D PCA on standardized behavioral & liquidity features
+    to visualize unlabeled cluster structure vs labeled Payment_Status risk.
+    """
+    from sklearn.cluster import KMeans
+    from sklearn.decomposition import PCA
+    from sklearn.metrics import silhouette_score
+
+    work = df_raw
+    if len(work) > sample_size:
+        work = work.sample(n=sample_size, random_state=random_state)
+    work = work.reset_index(drop=True)
+
+    eng = engineer_features(work)
+    feat_cols = [
+        "Bill_to_Income_Ratio",
+        "Discretionary_Cash",
+        "Late_History_Count",
+        "Days_Past_Due",
+        "Deposit_Coverage_Ratio",
+        "SmartLock_Access_Count",
+        "Monthly_Kwh_Estimate",
+        "Macro_Stress_Idx",
+    ]
+    X_mat = eng[feat_cols].fillna(0.0).to_numpy(dtype=np.float64)
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X_mat)
+
+    km = KMeans(n_clusters=n_clusters, n_init=10, random_state=random_state)
+    labels = km.fit_predict(X_scaled)
+    sil = round(float(silhouette_score(X_scaled, labels)), 4) if len(work) > n_clusters else 0.0
+
+    pca = PCA(n_components=2, random_state=random_state)
+    coords = pca.fit_transform(X_scaled)
+    evr = [round(float(v * 100.0), 2) for v in pca.explained_variance_ratio_]
+
+    y_vals = work["Payment_Status"].to_numpy(dtype=int) if "Payment_Status" in work.columns else np.zeros(len(work), dtype=int)
+
+    # Order clusters from lowest default rate to highest default rate for consistent naming
+    raw_stats = []
+    for cid in range(n_clusters):
+        mask = labels == cid
+        cnt = int(mask.sum())
+        def_rate = float(y_vals[mask].mean() * 100.0) if cnt > 0 else 0.0
+        raw_stats.append((cid, def_rate))
+    raw_stats.sort(key=lambda x: x[1])
+    remap = {old_id: new_id for new_id, (old_id, _) in enumerate(raw_stats)}
+    mapped_labels = np.array([remap[int(c)] for c in labels], dtype=int)
+
+    cluster_names = [
+        "C0 · Likuiditas Kuat & Disiplin",
+        "C1 · Moderat / Pengguna AC Stabil",
+        "C2 · Tekanan Kas & Margin Tipis",
+        "C3 · Risiko Tinggi (Defisit / Telat)",
+    ]
+
+    clusters_out: List[Dict[str, Any]] = []
+    for cid in range(n_clusters):
+        mask = mapped_labels == cid
+        cnt = int(mask.sum())
+        if cnt == 0:
+            continue
+        sub_eng = eng.iloc[mask]
+        clusters_out.append(
+            {
+                "cluster_id": int(cid),
+                "label": cluster_names[cid] if cid < len(cluster_names) else f"Cluster {cid}",
+                "count": cnt,
+                "share_pct": round((cnt / max(len(work), 1)) * 100.0, 2),
+                "default_rate_pct": round(float(y_vals[mask].mean() * 100.0), 2),
+                "avg_income_idr": int(round(float(sub_eng["Income_Est"].mean()))),
+                "avg_rent_idr": int(round(float(sub_eng["Monthly_Rent"].mean()))),
+                "avg_bill_to_income": round(float(sub_eng["Bill_to_Income_Ratio"].mean()), 3),
+                "avg_discretionary_cash_idr": int(round(float(sub_eng["Discretionary_Cash"].mean()))),
+                "avg_dpd": round(float(sub_eng["Days_Past_Due"].mean()), 2),
+                "avg_late_history": round(float(sub_eng["Late_History_Count"].mean()), 2),
+                "centroid_pca": [
+                    round(float(coords[mask, 0].mean()), 3),
+                    round(float(coords[mask, 1].mean()), 3),
+                ],
+            }
+        )
+
+    step_n = min(plot_points, len(work))
+    rng_idx = np.random.default_rng(random_state).choice(len(work), size=step_n, replace=False)
+    points_out = [
+        {
+            "x": round(float(coords[i, 0]), 3),
+            "y": round(float(coords[i, 1]), 3),
+            "cluster": int(mapped_labels[i]),
+            "payment_status": int(y_vals[i]),
+        }
+        for i in rng_idx
+    ]
+
+    return {
+        "algorithm": "K-Means (k=4, n_init=10) + PCA 2D Projection",
+        "sample_size": int(len(work)),
+        "features_used": feat_cols,
+        "silhouette_score": sil,
+        "pca_explained_variance_pct": evr,
+        "clusters": clusters_out,
+        "points": points_out,
+    }
+
+
 def evaluate_and_export(
     df: Optional[pd.DataFrame] = None,
     source_label: str = "dataset_kostku_1000000.csv",
@@ -3588,6 +3701,7 @@ def evaluate_and_export(
         "cold_start_model": cold_start_export,
         "correlation_audit": correlation_audit,
         "kostku_db_backtest": kostku_db_backtest,
+        "kmeans_clusters": compute_kmeans_cluster_summary(df),
     }
 
     if save_artifacts:

@@ -366,6 +366,80 @@ def build_training_and_thinking_chart() -> None:
     _save_both(fig, "ai_training_and_thinking_chart.png")
 
 
+def build_kmeans_cluster_chart() -> None:
+    """Generate side-by-side K-Means Unlabeled vs Labeled (Payment_Status) PCA 2D scatter + cluster risk bars."""
+    import json
+    from pathlib import Path
+    artifacts_path = Path(__file__).resolve().parent / "datamining_artifacts.json"
+    if not artifacts_path.exists():
+        return
+    with open(artifacts_path, "r", encoding="utf-8") as f:
+        art = json.load(f)
+    km = art.get("kmeans_clusters") or {}
+    pts = km.get("points") or []
+    clusters = km.get("clusters") or []
+    if not pts or not clusters:
+        return
+
+    fig = plt.figure(figsize=(12.2, 5.2), dpi=180)
+    gs = GridSpec(1, 3, width_ratios=[1.05, 1.05, 1.0], wspace=0.26, left=0.055, right=0.975, top=0.84, bottom=0.14)
+
+    xs = np.array([p["x"] for p in pts])
+    ys = np.array([p["y"] for p in pts])
+    cl = np.array([p["cluster"] for p in pts])
+    ps = np.array([p["payment_status"] for p in pts])
+    evr = km.get("pca_explained_variance_pct", [27.3, 22.6])
+    sil = km.get("silhouette_score", 0.178)
+
+    c_colors = ["#10B981", "#2563EB", "#F59E0B", "#DC2626"]
+    c_short = ["C0 Aman", "C1 Moderat", "C2 Tekanan Kas", "C3 Kritis"]
+
+    # Panel 1: Unlabeled K-Means
+    ax1 = fig.add_subplot(gs[0, 0])
+    for cid in range(4):
+        m = cl == cid
+        ax1.scatter(xs[m], ys[m], s=22, alpha=0.78, color=c_colors[cid], label=c_short[cid], edgecolors="white", linewidths=0.3)
+    for c in clusters:
+        cx, cy = c["centroid_pca"]
+        ax1.scatter([cx], [cy], s=110, marker="X", color="#0F172A", edgecolors="white", linewidths=0.8, zorder=5)
+    ax1.set_title(f"1. Tanpa Label (K-Means Unsupervised)\nSilhouette = {sil:.4f}", fontsize=9.8, fontweight="bold")
+    ax1.set_xlabel(f"PCA-1 ({evr[0]}% var)")
+    ax1.set_ylabel(f"PCA-2 ({evr[1]}% var)")
+    ax1.grid(True, linestyle="--", alpha=0.5)
+    ax1.legend(loc="upper right", fontsize=7.2, frameon=True)
+
+    # Panel 2: Labeled Ground-Truth (Payment_Status)
+    ax2 = fig.add_subplot(gs[0, 1])
+    m0 = ps == 0
+    m1 = ps == 1
+    ax2.scatter(xs[m0], ys[m0], s=22, alpha=0.75, color="#10B981", label="Label 0 · Lunas", edgecolors="white", linewidths=0.3)
+    ax2.scatter(xs[m1], ys[m1], s=24, alpha=0.82, color="#DC2626", label="Label 1 · Nunggak", edgecolors="white", linewidths=0.3)
+    ax2.set_title("2. Berlabel (Overlay Payment_Status)\nValidasi Separasi Risiko Klaster", fontsize=9.8, fontweight="bold")
+    ax2.set_xlabel(f"PCA-1 ({evr[0]}% var)")
+    ax2.set_ylabel(f"PCA-2 ({evr[1]}% var)")
+    ax2.grid(True, linestyle="--", alpha=0.5)
+    ax2.legend(loc="upper right", fontsize=7.5, frameon=True)
+
+    # Panel 3: Default Rate per K-Means Cluster
+    ax3 = fig.add_subplot(gs[0, 2])
+    y_pos = np.arange(len(clusters))
+    rates = [c["default_rate_pct"] for c in clusters]
+    lbls = [f"C{c['cluster_id']} ({c['share_pct']:.0f}%)" for c in clusters]
+    bars = ax3.barh(y_pos, rates, color=[c_colors[c["cluster_id"]] for c in clusters], height=0.55)
+    for bar, r in zip(bars, rates):
+        ax3.text(r + 1.5, bar.get_y() + bar.get_height() / 2, f"{r:.1f}%", va="center", ha="left", fontsize=8.2, fontweight="bold")
+    ax3.set_xlim(0, 100)
+    ax3.set_yticks(y_pos)
+    ax3.set_yticklabels(lbls, fontsize=8.5)
+    ax3.set_xlabel("Tingkat Nunggak Riil per Klaster (%)")
+    ax3.set_title("3. Profil Risiko Tiap Klaster\n(Tanpa Melihat Label saat Clustering)", fontsize=9.8, fontweight="bold")
+    ax3.grid(axis="x", linestyle="--", alpha=0.5)
+
+    fig.suptitle("Visualisasi Data Understanding: K-Means Clustering (Tanpa Label vs Berlabel)", fontsize=12.2, fontweight="bold", y=0.96)
+    _save_both(fig, "kmeans_clusters_chart.png")
+
+
 if __name__ == "__main__":
     build_architecture_flowchart()
     build_training_and_thinking_chart()
+    build_kmeans_cluster_chart()
