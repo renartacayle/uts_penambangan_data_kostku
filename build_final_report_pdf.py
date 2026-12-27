@@ -683,13 +683,13 @@ def build_pdf() -> None:
 
     parity_rows = [
         ["Skenario Uji (Full-DB & Cold-Start)", "Python XGB->RF", "Edge Tiny-GBDT", "Selisih", "Tier Parity"],
-        ["1. Safe AC Tenant (Full-DB)", "4,39%", "4,22%", "-0,17%", "OK (Hijau / success)"],
-        ["2. Borderline AC + DPD 4 (Full-DB)", "29,66%", "25,64%", "-4,02%", "OK (Kuning / warning)"],
-        ["3. Macro Crisis Borderline (Full-DB)", "73,64%", "53,13%", "-20,51%", "OK (Kuning / warning)"],
-        ["4. High Risk Default + Skip (Full-DB)", "96,00%", "96,21%", "+0,21%", "OK (Merah / danger)"],
-        ["5. Cold-Start Safe Tenant", "15,32%", "16,62%", "+1,30%", "OK (Hijau / success)"],
-        ["6. Cold-Start Stressed Prospect", "90,45%", "86,79%", "-3,66%", "OK (Merah / danger)"],
-        ["7. Non-Kost Rp 0 Sewa (Auto)", "13,32%", "13,67%", "+0,35%", "OK (Hijau / success)"],
+        ["1. Safe AC Tenant (Full-DB)", "4,13%", "3,74%", "-0,39%", "OK (Hijau / success)"],
+        ["2. Borderline AC + DPD 4 (Full-DB)", "45,55%", "46,51%", "+0,96%", "OK (Kuning / warning)"],
+        ["3. Macro Crisis Borderline (Full-DB)", "73,89%", "63,94%", "-9,95%", "OK (Kuning / warning)"],
+        ["4. High Risk Default + Skip (Full-DB)", "96,58%", "96,40%", "-0,18%", "OK (Merah / danger)"],
+        ["5. Cold-Start Safe Tenant", "15,48%", "14,91%", "-0,57%", "OK (Hijau / success)"],
+        ["6. Cold-Start Stressed Prospect", "94,30%", "95,74%", "+1,44%", "OK (Merah / danger)"],
+        ["7. Non-Kost Rp 0 Sewa (Auto)", "11,63%", "12,50%", "+0,87%", "OK (Hijau / success)"],
     ]
     story.append(
         KeepTogether(

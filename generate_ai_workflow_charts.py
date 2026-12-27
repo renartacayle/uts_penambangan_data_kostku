@@ -310,22 +310,22 @@ def build_training_and_thinking_chart() -> None:
     # Panel Kanan Atas: Internal "Thinking" Level-1 -> Level-2 -> Level-3 across 3 Real Scenarios
     ax_th = fig.add_subplot(gs[0, 1])
     stages = ["Level-1A\nEnv Expert", "Level-1B\nFin Expert", "Level-2\nSoft-Vote", "Level-3\nMeta-RF Final"]
-    safe_vals = [16.81, 1.55, 5.37, 4.87]
-    bord_vals = [62.77, 40.31, 45.93, 62.01]
-    cris_vals = [91.04, 40.31, 52.99, 90.72]
+    safe_vals = [23.97, 1.27, 5.81, 4.13]
+    bord_vals = [63.83, 41.55, 46.01, 45.55]
+    cris_vals = [84.80, 41.55, 50.20, 73.89]
 
     x = np.arange(len(stages))
     bw = 0.25
     b1 = ax_th.bar(x - bw, safe_vals, bw, label="1. Safe AC Tenant (Hijau)", color="#10B981")
     b2 = ax_th.bar(x, bord_vals, bw, label="2. Borderline AC + DPD 4 (Kuning)", color="#F59E0B")
-    b3 = ax_th.bar(x + bw, cris_vals, bw, label="3. Macro Crisis Borderline (Merah)", color="#DC2626")
+    b3 = ax_th.bar(x + bw, cris_vals, bw, label="3. Macro Crisis Borderline (Kuning Tinggi)", color="#DC2626")
 
     for bar in list(b1) + list(b2) + list(b3):
         h = bar.get_height()
         ax_th.text(bar.get_x() + bar.get_width() / 2, h + 1.5, f"{h:.1f}%", ha="center", va="bottom", fontsize=7.3, fontweight="bold")
 
-    ax_th.axhline(80, color="#991B1B", linestyle="--", linewidth=1.1, label="Threshold Merah (80%)")
-    ax_th.axhline(18, color="#B45309", linestyle=":", linewidth=1.1, label="Threshold Kuning (18%)")
+    ax_th.axhline(80.5, color="#991B1B", linestyle="--", linewidth=1.1, label="Threshold Merah (80,5%)")
+    ax_th.axhline(38.0, color="#B45309", linestyle=":", linewidth=1.1, label="Threshold Kuning (38,0%)")
     ax_th.set_ylim(0, 128)
     ax_th.set_xticks(x)
     ax_th.set_xticklabels(stages, fontsize=8.8)
@@ -335,9 +335,9 @@ def build_training_and_thinking_chart() -> None:
     ax_th.legend(loc="upper left", fontsize=7.2, ncol=2, frameon=True)
 
     ax_th.annotate(
-        "Sinergi Env (91%) + Fin (40%)\ndiamplifikasi ke 90,72%!",
-        xy=(3 + bw, 92.5),
-        xytext=(1.75, 76.0),
+        "Sinergi Env (84,8%) + Fin (41,6%)\ndiamplifikasi ke 73,89%!",
+        xy=(3 + bw, 75.5),
+        xytext=(1.70, 92.0),
         arrowprops=dict(arrowstyle="->", color="#7F1D1D", lw=1.2),
         fontsize=7.3,
         fontweight="bold",
@@ -347,8 +347,8 @@ def build_training_and_thinking_chart() -> None:
 
     # Panel Kanan Bawah: Bobot Keputusan Domain pada Level-3 Meta-RF
     ax_dom = fig.add_subplot(gs[1, 1])
-    doms = ["Makro & Pangan\n(Langsung Level-3)", "Kamar, IoT & Fasilitas\n(Langsung Level-3)", "Kontrak & Tagihan\n(Langsung Level-3)", "Composite Meta\n(Env + Fin + Interaksi)"][:]
-    vals = [4.75, 7.47, 42.78, 45.00]
+    doms = ["Makro & Pangan\n(Langsung Level-3)", "Kamar, IoT & Fasilitas\n(Langsung Level-3)", "Composite Meta\n(Env + Fin + Interaksi)", "Kontrak & Tagihan\n(Langsung Level-3)"][:]
+    vals = [2.36, 7.62, 44.99, 45.01]
     cols = ["#D97706", "#0F766E", "#1D4ED8", "#7C3AED"]
     yd = np.arange(len(doms))
     bars_d = ax_dom.barh(yd, vals, color=cols, height=0.60)
