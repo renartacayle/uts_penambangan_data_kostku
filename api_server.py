@@ -11,6 +11,7 @@ import hmac
 import io
 import json
 import os
+import re
 import secrets
 import time
 import traceback
@@ -916,11 +917,109 @@ def api_audit_macro_phk():
     return jsonify({"status": "success", "audit": payload})
 
 
+def _format_idr_py(val: Any) -> str:
+    try:
+        num = int(round(float(val)))
+    except Exception:
+        return "Rp 0"
+    sign = "-" if num < 0 else ""
+    return f"{sign}Rp {abs(num):,}".replace(",", ".")
+
+
+def _score_intent_phrases(q_norm: str, weighted_terms: list[Tuple[str, int]]) -> int:
+    total = 0
+    for term, weight in weighted_terms:
+        if " " in term or "-" in term:
+            if term in q_norm:
+                total += weight
+        elif len(term) <= 4:
+            if re.search(rf"\b{re.escape(term)}\b", q_norm):
+                total += weight
+        else:
+            if re.search(rf"\b{re.escape(term)}", q_norm):
+                total += weight
+    return total
+
+
+def _build_simulation_explanation(sim_ctx: Dict[str, Any], pm: Dict[str, Any], pm_m: Dict[str, Any]) -> str:
+    prob = sim_ctx.get("prob_default_pct")
+    if prob is None:
+        return (
+            "Belum ada konteks simulasi aktif yang dikirim. Silakan klik tombol Calculate di tab Kalkulasi "
+            "lalu tanyakan kembali agar saya bisa membedah alasan skor risikonya secara spesifik."
+        )
+    tier = sim_ctx.get("tier_title") or sim_ctx.get("tier_badge") or "Tidak diketahui"
+    mode_used = sim_ctx.get("scoring_mode_used") or "full_db"
+    rent = sim_ctx.get("Monthly_Rent")
+    inc = sim_ctx.get("Income_Est")
+    dep = sim_ctx.get("Deposit_IDR")
+    khl = sim_ctx.get("Basic_Living_Cost")
+    bill = sim_ctx.get("total_room_bill_idr")
+    bti = sim_ctx.get("bill_to_income_ratio")
+    cash = sim_ctx.get("discretionary_cash_idr")
+    late = sim_ctx.get("Late_History_Count")
+    dpd = sim_ctx.get("Days_Past_Due")
+    sb = sim_ctx.get("stage_breakdown") if isinstance(sim_ctx.get("stage_breakdown"), dict) else {}
+    top_drivers = sim_ctx.get("top_drivers") if isinstance(sim_ctx.get("top_drivers"), list) else []
+
+    lines = [
+        f"Hasil simulasi aktif saat ini: probabilitas gagal bayar {float(prob):.2f}% ({tier}) · mode {mode_used}."
+    ]
+    reasons = []
+    if cash is not None:
+        cash_num = int(round(float(cash)))
+        if cash_num < 0:
+            reasons.append(f"Kas bebas riil defisit {_format_idr_py(cash_num)} (pengeluaran pokok + tagihan melebihi pendapatan)")
+        else:
+            reasons.append(f"Kas bebas riil tersisa {_format_idr_py(cash_num)} per bulan")
+    if bti is not None:
+        bti_num = float(bti)
+        status_bti = "sangat berat (>50%)" if bti_num > 0.5 else "moderat (35%–50%)" if bti_num > 0.35 else "aman (≤35%)"
+        reasons.append(f"Rasio tagihan kamar/pendapatan = {bti_num*100:.1f}% ({status_bti})")
+    if late is not None or dpd is not None:
+        late_n = int(late or 0)
+        dpd_n = int(dpd or 0)
+        if late_n > 0 or dpd_n > 0:
+            reasons.append(f"Ada riwayat telat {late_n}x dan keterlambatan berjalan {dpd_n} hari (DPD)")
+        else:
+            reasons.append("Riwayat telat 0x & DPD 0 hari (jika skor tetap tinggi, pemicu utamanya adalah tekanan rasio tagihan/defisit kas)")
+    if dep is not None and rent is not None and float(rent) > 0:
+        cov = float(dep) / max(float(rent), 1.0)
+        reasons.append(f"Deposit {_format_idr_py(dep)} menutup {cov:.2f}x sewa bulanan ({_format_idr_py(rent)})")
+    if inc is not None:
+        extra_bits = [f"Pendapatan {_format_idr_py(inc)}"]
+        if bill is not None:
+            extra_bits.append(f"Total tagihan kamar {_format_idr_py(bill)}")
+        if khl is not None:
+            extra_bits.append(f"KHL Bapanas {_format_idr_py(khl)}")
+        reasons.append(", ".join(extra_bits))
+
+    if reasons:
+        lines.append("Faktor utama yang menjelaskan skor ini:\n" + "\n".join(f"- {r}" for r in reasons))
+
+    if sb.get("level1_env_expert_pct") is not None and sb.get("level1_fin_expert_pct") is not None:
+        lines.append(
+            f"Alur otak Hierarchy: Env Expert {sb.get('level1_env_expert_pct')}% (w={round(float(pm.get('w_env', 0.2))*100)}%) "
+            f"+ Fin Expert {sb.get('level1_fin_expert_pct')}% (w={round(float(pm.get('w_fin', 0.8))*100)}%) "
+            f"→ Soft-Vote {sb.get('level2_soft_vote_pct')}% → Final {sb.get('level3_rf_final_pct')}% "
+            f"(Ambang Kuning {round(float(pm.get('warning_threshold', 0.38))*100, 1)}%, Merah {round(float(pm.get('calibrated_threshold', 0.805))*100, 1)}%)."
+        )
+    if top_drivers:
+        drv_str = ", ".join(
+            f"{d.get('key', '')} (z={float(d.get('z_score', 0)):+.2f})"
+            for d in top_drivers[:3]
+            if isinstance(d, dict) and d.get("key")
+        )
+        if drv_str:
+            lines.append(f"Fitur paling menonjol (z-score): {drv_str}.")
+    return "\n".join(lines)
+
+
 def _grounded_project_llm_reply(question: str, context: Dict[str, Any]) -> Tuple[str, str]:
     """
     Answer user/lecturer questions about KostKu AI using optional Gemma/Gemini API
-    (if GEMINI_API_KEY or OLLAMA_HOST is configured) with a fast, zero-hallucination
-    grounded project knowledge engine fallback.
+    (if GEMINI_API_KEY or OLLAMA_HOST is configured) with a strict 14-intent weighted
+    Grounded RAG router fallback (no colliding generic words, honest out-of-scope handling).
     """
     artifacts = _STATE.get("artifacts") or {}
     pm = artifacts.get("primary_model") or {}
@@ -928,6 +1027,8 @@ def _grounded_project_llm_reply(question: str, context: Dict[str, Any]) -> Tuple
     cs = artifacts.get("cold_start_model") or {}
     cs_m = cs.get("metrics") or {}
     km = artifacts.get("kmeans_clusters") or {}
+    benchmarks = artifacts.get("benchmarks") or []
+    ablation = artifacts.get("ablation") or []
     sim_ctx = context or {}
 
     system_fact_sheet = (
@@ -938,7 +1039,7 @@ def _grounded_project_llm_reply(question: str, context: Dict[str, Any]) -> Tuple
         f"Cold-Start ROC-AUC={cs_m.get('roc_auc', 0.8269)}. "
         f"K-Means k=4 Silhouette={km.get('silhouette_score', 'N/A')}. "
         f"Input: 42 fitur (Utama, Auto API live: Yahoo FX/IHSG/DXY, Bapanas RI pangan, World Bank CPI, Open-Meteo cuaca, Kepgub UMK 2026, Permen ESDM 7/2024, dan Opsional). "
-        f"Simulasi aktif saat ini: {json.dumps(sim_ctx, ensure_ascii=False)[:600]}."
+        f"Simulasi aktif saat ini: {json.dumps(sim_ctx, ensure_ascii=False)[:1000]}."
     )
 
     gemini_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
@@ -978,55 +1079,270 @@ def _grounded_project_llm_reply(question: str, context: Dict[str, Any]) -> Tuple
         except Exception:
             pass
 
-    q = question.lower()
-    if any(k in q for k in ("k-means", "kmeans", "cluster", "klaster", "label")):
-        cl_lines = [
-            f"- {c['label']}: {c['share_pct']}% populasi, rata-rata default {c['default_rate_pct']}%, rata-rata Bill/Income {c['avg_bill_to_income']}"
-            for c in (km.get("clusters") or [])
-        ]
-        body = (
-            f"Visualisasi K-Means (k=4, PCA 2D, Silhouette Score {km.get('silhouette_score', 'N/A')}) memetakan struktur data dalam 2 mode:\n"
-            "1) Tanpa Label: mengelompokkan penghuni murni dari kemiripan 8 fitur likuiditas & perilaku.\n"
-            "2) Berlabel (Payment_Status): menimpa warna kelas Lunas vs Nunggak untuk membuktikan separasi risiko antar klaster:\n"
-            + ("\n".join(cl_lines) if cl_lines else "Data cluster aktif di panel K-Means.")
-        )
-        return body, "KostKu Grounded Project Assistant"
+    q_norm = re.sub(r"\s+", " ", question.lower().strip())
+    q_norm_clean = re.sub(r"[^\w\s-]", " ", q_norm)
 
-    if any(k in q for k in ("hierar", "otak", "arsitektur", "kenapa", "mengapa", "xgboost", "random forest")):
+    bm_lines = [
+        f"- {b.get('name')}: ROC-AUC {b.get('roc_auc')}, PR-AUC {b.get('pr_auc')}, P {round(float(b.get('precision', 0))*100, 1)}%, R {round(float(b.get('recall', 0))*100, 1)}%"
+        for b in benchmarks[:6]
+        if isinstance(b, dict)
+    ]
+    ab_lines = [
+        f"- {a.get('stage')}: AUC {a.get('roc_auc')}, PR-AUC {a.get('pr_auc')}"
+        for a in ablation[:4]
+        if isinstance(a, dict)
+    ]
+    cl_lines = [
+        f"- {c['label']}: {c['share_pct']}% populasi, default {c['default_rate_pct']}%, rata-rata Bill/Income {c['avg_bill_to_income']}x, kas bebas {_format_idr_py(c['avg_discretionary_cash_idr'])}"
+        for c in (km.get("clusters") or [])
+    ]
+
+    intents = [
+        (
+            "greeting",
+            [
+                ("selamat pagi", 3), ("selamat siang", 3), ("selamat sore", 3), ("selamat malam", 3),
+                ("terima kasih", 3), ("siapa kamu", 3), ("kamu siapa", 3), ("apa kabar", 3),
+                ("halo", 2), ("hai", 2), ("hello", 2), ("hi", 2), ("makasih", 2), ("tes", 2), ("test", 2), ("p", 1),
+            ],
+            lambda: (
+                "Halo! Saya Asisten Proyek KostKu Risk Intelligence (Grounded Project RAG, tanpa API key eksternal). "
+                "Anda bisa menanyakan:\n"
+                "- Kenapa skor simulasi aktif tinggi/rendah?\n"
+                "- Arsitektur Hierarchy ML (XGBoost → Soft-Voting → Meta-RF)\n"
+                "- Visualisasi K-Means tanpa label vs berlabel\n"
+                "- Perbandingan akurasi antar model & ablation study\n"
+                "- Sumber data asli, sintetis, API live, Self-Learning, atau sitasi ilmiah"
+            ),
+        ),
+        (
+            "simulation_explain",
+            [
+                ("kenapa tinggi", 3), ("kenapa rendah", 3), ("kenapa merah", 3), ("kenapa kuning", 3),
+                ("kenapa hijau", 3), ("kenapa aman", 3), ("kenapa bahaya", 3), ("kenapa nunggak", 3),
+                ("status saat ini", 3), ("prediksi aktif", 3), ("kas bebas", 3), ("simulasi aktif", 3),
+                ("simulasi", 2), ("hasil", 2), ("skor", 2), ("probabilitas", 2), ("defisit", 2),
+                ("gaji", 2), ("sewa", 2), ("calculate", 2), ("hitung", 2), ("prediksi", 1),
+            ],
+            lambda: _build_simulation_explanation(sim_ctx, pm, pm_m),
+        ),
+        (
+            "hierarchy_architecture",
+            [
+                ("hierarchy ml", 3), ("level 1", 3), ("level 2", 3), ("level 3", 3),
+                ("random forest", 3), ("soft-voting", 3), ("soft voting", 3), ("meta-rf", 3),
+                ("modelnya apa", 3), ("pakai hierarchy", 3), ("otak ai", 3),
+                ("hierar", 2), ("arsitektur", 2), ("xgboost", 2), ("stacking", 2),
+                ("monoton", 2), ("platt", 2), ("kalibrasi", 2), ("algoritma", 2), ("otak", 2), ("voting", 2), ("ml", 1),
+            ],
+            lambda: (
+                f"Arsitektur utama memakai Hierarchical Level Voting (3 level), bukan model tunggal:\n"
+                f"1) Level 1 (2 Pakar XGBoost + Monotonic Constraints, 3-Fold OOF): Pakar Lingkungan/IoT/Makro (w={round(float(pm.get('w_env', 0.2))*100)}%) dan Pakar Keuangan/Tagihan (w={round(float(pm.get('w_fin', 0.8))*100)}%).\n"
+                f"2) Level 2 (Dynamic Soft-Voting): menggabungkan kedua skor OOF membentuk 6 meta-fitur (termasuk interaksi meta_env_x_fin & gap konflik meta_expert_gap).\n"
+                f"3) Level 3 (Meta Random Forest + Platt Sigmoid): mengkalibrasi probabilitas akhir sehingga mencapai ROC-AUC {pm_m.get('roc_auc', 0.9489)} dan Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}%.\n"
+                "Alasan utamanya (Wolpert 1992): agar fitur dunning tidak menenggelamkan sinyal perilaku kamar/IoT dan tekanan makro."
+            ),
+        ),
+        (
+            "kmeans_clustering",
+            [
+                ("tanpa label", 3), ("unsupervised", 3), ("berlabel", 3),
+                ("k-means", 3), ("kmeans", 3), ("silhouette", 3),
+                ("cluster", 2), ("klaster", 2), ("pca", 2), ("segmentasi", 2),
+            ],
+            lambda: (
+                f"Visualisasi K-Means (k=4, PCA 2D, Silhouette Score {km.get('silhouette_score', 0.1778)}) memetakan data dalam 2 mode:\n"
+                "1) Tanpa Label: mengelompokkan penghuni murni dari kemiripan 8 fitur likuiditas & perilaku.\n"
+                "2) Berlabel (Payment_Status): menimpa warna kelas Lunas vs Nunggak untuk menguji separasi risiko alami:\n"
+                + ("\n".join(cl_lines) if cl_lines else "Data cluster aktif di tab Data Input AI.")
+            ),
+        ),
+        (
+            "model_comparison_eval",
+            [
+                ("perbandingan model", 3), ("bandingkan model", 3), ("ablation study", 3),
+                ("pr-auc", 3), ("roc-auc", 3), ("confusion matrix", 3), ("logistic regression", 3),
+                ("evaluasi", 2), ("akurasi", 2), ("roc", 2), ("auc", 2), ("precision", 2),
+                ("presisi", 2), ("recall", 2), ("f1", 2), ("brier", 2), ("benchmark", 2),
+                ("banding", 2), ("perbandingan", 2), ("cart", 2), ("logistic", 2),
+                ("ablation", 2), ("ablasi", 2), ("threshold", 2), ("ambang", 2), ("confusion", 2), ("holdout", 2),
+            ],
+            lambda: (
+                f"Hasil evaluasi Holdout 200.000 baris (dari 1.000.000 data):\n"
+                f"- Model Utama Hierarchical XGBoost→RF: ROC-AUC {pm_m.get('roc_auc', 0.9489)}, PR-AUC {pm_m.get('pr_auc', 0.9386)}, "
+                f"Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}%, Recall {round(float(pm_m.get('recall', 0.7254))*100, 2)}%, F1 {pm_m.get('f1_score', 0.8175)}, Brier {pm_m.get('brier_score', 0.0882)}.\n"
+                + ("Perbandingan antar model:\n" + "\n".join(bm_lines) + "\n" if bm_lines else "")
+                + ("Ablation 4 tahap:\n" + "\n".join(ab_lines) if ab_lines else "")
+            ).strip(),
+        ),
+        (
+            "data_sources_synthetic",
+            [
+                ("data sintetis", 3), ("1 juta", 3), ("data asli", 3), ("data dummy", 3), ("empirical anchored", 3),
+                ("sintetis", 2), ("synthe", 2), ("dummy", 2), ("asli", 2), ("empiris", 2),
+                ("dataset", 2), ("1m", 2), ("uci", 2), ("ledger", 2), ("valid", 2), ("anchored", 2), ("backtest", 2),
+            ],
+            lambda: (
+                "Transparansi Data Asli vs Sintetis (Empirical-Anchored Synthesis):\n"
+                "- Data Empiris Asli: 30.000 debitur UCI Default Credit (Yeh & Lien, 2009), 2.251 record ledger, dan 23 record DB KostKu (5 berlabel untuk backtest).\n"
+                "- Data Latih (1.000.000 baris): disintesis secara kausal dengan menjangkarkan distribusi ke data empiris & seri makro 5 tahun karena label produksi KostKu masih sedikit.\n"
+                "- Validasi Out-of-Sample: model diuji terpisah pada data UCI asli dan backtest DB KostKu, ditambah loop Self-Learning agar makin banyak data nyata masuk."
+            ),
+        ),
+        (
+            "live_api_macro",
+            [
+                ("sumber data", 3), ("harga pangan", 3), ("open-meteo", 3), ("api live", 3), ("google maps", 3),
+                ("bapanas", 2), ("pangan", 2), ("beras", 2), ("telur", 2), ("kedelai", 2), ("tepung", 2),
+                ("khl", 2), ("makro", 2), ("ihsg", 2), ("dxy", 2), ("kurs", 2), ("usd", 2), ("dolar", 2),
+                ("cpi", 2), ("inflasi", 2), ("cuaca", 2), ("suhu", 2), ("umk", 2), ("ump", 2),
+                ("gmaps", 2), ("maps", 2), ("gps", 2), ("lokasi", 2), ("wilayah", 2), ("sumber", 1), ("api", 1),
+            ],
+            lambda: (
+                "Seluruh telemetri eksternal (panel kiri AUTO FILL · API) ditarik real-time dari sumber resmi:\n"
+                "- Pangan & KHL: Panel Harga Bapanas RI (Beras, Telur, Daging Ayam, Minyak, Gula, Bawang, Cabai, Kedelai, & Tepung).\n"
+                "- Makro & FX: Yahoo Finance (^JKSE IHSG, USDIDR=X, DX-Y.NYB, JPY 20D Vol) & Frankfurter ECB.\n"
+                "- Inflasi: World Bank CPI Indonesia (FP.CPI.TOTL.ZG).\n"
+                "- Cuaca & Lokasi: Open-Meteo (Suhu & RH) berbasis koordinat Google Maps tanpa melacak GPS pribadi.\n"
+                "- Upah & Listrik: Kepgub UMK/UMP 2026 (17 wilayah) & Tarif PLN Permen ESDM No. 7/2024."
+            ),
+        ),
+        (
+            "inputs_features",
+            [
+                ("sumber dana", 3), ("input utama", 3), ("input opsional", 3), ("42 input", 3), ("36 fitur", 3),
+                ("input", 2), ("fitur", 2), ("kolom", 2), ("42", 2), ("36", 2), ("utama", 1), ("opsional", 1),
+                ("variabel", 2), ("elektronik", 2), ("pln", 2), ("kwh", 2), ("smartlock", 2),
+                ("kantin", 2), ("komuter", 2), ("tanggungan", 2),
+            ],
+            lambda: (
+                "Model menggunakan 42 input (36 kanonik + 6 extended) yang di UI dipisah 3 kelompok:\n"
+                "- AUTO FILL · API (Read-Only): KHL Bapanas, harga pangan, CPI, DXY, kurs FX, IHSG, JPY Vol, UMK 2026, dan cuaca.\n"
+                "- FILL MANUAL · UTAMA (15 field inti di Full-DB): sewa, pendapatan, deposit, pekerjaan, sumber dana, tipe kamar/kontrak, skema/golongan PLN, riwayat telat, DPD, invoice lunas, kanal bayar, durasi kontrak, lama huni, tanggungan, jarak komuter.\n"
+                "- OPSIONAL (11 field lanjutan + katalog elektronik custom): denda harian, kerusakan, keluhan, rating, beban kWh, SmartLock, tamu menginap, kantin, serta 3 tren delta bulanan."
+            ),
+        ),
+        (
+            "cold_start_non_kost",
+            [
+                ("cold-start", 3), ("cold start", 3), ("calon baru", 3), ("0 histori", 3),
+                ("tanpa data kost", 3), ("non-kost", 3), ("non kost", 3), ("sewa 0", 3),
+            ],
+            lambda: (
+                f"Router otomatis menangani kasus tanpa riwayat DB KostKu:\n"
+                f"- Cold-Start (calon penghuni baru / 0 histori): fitur invoice, dunning, dan SmartLock dimatikan; model beralih ke Platt Monotonic XGBoost (ROC-AUC {cs_m.get('roc_auc', 0.8269)}, Precision {round(float(cs_m.get('precision', 0.8453))*100, 2)}%) berbasis gaji vs sewa, deposit, sumber dana, tanggungan, komuter, KHL, dan makro.\n"
+                "- Non-Kost (Sewa = Rp 0): seluruh biaya listrik kamar, denda, dan kantin otomatis di-nolkan agar tidak menimbulkan beban fiktif."
+            ),
+        ),
+        (
+            "self_learning_security",
+            [
+                ("self-learning", 3), ("self learning", 3), ("belajar sendiri", 3), ("data poisoning", 3),
+                ("x-admin-token", 3), ("input asal", 3), ("outcome", 2), ("poisoning", 2),
+                ("iseng", 2), ("verifikasi", 2), ("firebase", 2), ("privasi", 2),
+                ("sensor", 2), ("blur", 2), ("admin", 2), ("retrain", 2),
+            ],
+            lambda: (
+                "Mekanisme Self-Learning memakai Human-in-the-Loop Verified Retraining (aman dari data poisoning):\n"
+                "1) Setiap kalkulasi hanya dicatat sebagai log audit tersensor (tanpa PII, nama diblur) ke ml_verification_logs.jsonl & Firebase /kostku_db/ml_verification_logs bersama input_payload.\n"
+                "2) Input simulasi tanpa label TIDAK langsung melatih ulang model — hanya rekaman yang sudah dikonfirmasi outcome nyatanya (actual_outcome = 0 Lunas atau 1 Nunggak) yang ditarik ke extra_train_df.\n"
+                "3) Endpoint retrain (/api/train/realtime & /api/train/csv) diproteksi header X-Admin-Token (HTTP 401 jika kosong) serta rate-limiter."
+            ),
+        ),
+        (
+            "deposit_contract_sla",
+            [
+                ("kontrak digital", 3), ("grace period", 3), ("rekomendasi sla", 3),
+                ("deposit", 2), ("jaminan", 2), ("kontrak", 2), ("ttd", 2), ("denda", 2),
+                ("dunning", 2), ("grace", 2), ("sla", 2), ("tier", 2), ("rekomendasi", 2), ("tindakan", 2),
+            ],
+            lambda: (
+                f"Proteksi Deposit, Kontrak & 3-Tier SLA KostKu:\n"
+                f"- Deposit & TTD Kontrak Digital dihitung sebagai Deposit_Coverage_Ratio dan Net_Deposit_IDR untuk menekan risiko skip/gagal bayar (perbandingan head-to-head tersedia di tab Data Input AI).\n"
+                f"- Dunning memakai grace period 2 hari, lalu denda harian sesuai kebijakan KostKu.\n"
+                f"- Ambang 3-Tier SLA: Hijau/Aman (< {round(float(pm.get('warning_threshold', 0.38))*100, 1)}%), Kuning/Waspada ({round(float(pm.get('warning_threshold', 0.38))*100, 1)}%–{round(float(pm.get('calibrated_threshold', 0.805))*100, 1) - 0.1:.1f}%), Merah/Kritis (≥ {round(float(pm.get('calibrated_threshold', 0.805))*100, 1)}%)."
+            ),
+        ),
+        (
+            "edge_deploy_code",
+            [
+                ("tiny-gbdt", 3), ("source code", 3), ("full code", 3),
+                ("edge", 2), ("distil", 2), ("offline", 2), ("browser", 2), ("deploy", 2),
+                ("github", 2), ("code", 2), ("kode", 2), ("repo", 2), ("cloudflare", 2),
+                ("tunnel", 2), ("api-ml", 2),
+            ],
+            lambda: (
+                "Deploy Online, Edge AI & Full Source Code:\n"
+                "- Web Live: https://riuph.me/datamining (Cloudflare Pages) · API Live: https://api-ml.riuph.me (Cloudflare Tunnel → Flask port 5050).\n"
+                "- Browser Offline Fallback: Edge Tiny-GBDT hasil distilasi (85 pohon Full-DB + 30 pohon Cold-Start) dengan 7/7 tier parity terhadap backend Python.\n"
+                "- Repositori GitHub (Public): renartacayle/riuph-web (Frontend) & renartacayle/uts_penambangan_data_kostku (Pipeline ML, API & Generator PDF)."
+            ),
+        ),
+        (
+            "citations_papers",
+            [
+                ("daftar pustaka", 3), ("sitasi ilmiah", 3), ("makalah ilmiah", 3),
+                ("sitasi", 2), ("referensi", 2), ("makalah", 2), ("jurnal", 2), ("paper", 2),
+                ("pustaka", 2), ("kutipan", 2), ("teori", 2), ("wolpert", 2), ("breiman", 2),
+                ("chen", 2), ("yeh", 2), ("macqueen", 2), ("guestrin", 2),
+            ],
+            lambda: (
+                "Sitasi ilmiah utama yang menopang proyek (total 16 referensi di PDF):\n"
+                "- Wolpert (1992) — Stacked Generalization (landasan Hierarchy ML OOF).\n"
+                "- Chen & Guestrin (2016) — XGBoost: A Scalable Tree Boosting System (KDD).\n"
+                "- Breiman (2001) — Random Forests (hakim akhir Level-3 Meta-RF).\n"
+                "- Platt (1999) — Kalibrasi Probabilitas Sigmoid.\n"
+                "- Yeh & Lien (2009) — Benchmark 30.000 debitur UCI Default Credit.\n"
+                "- MacQueen (1967) — K-Means Clustering."
+            ),
+        ),
+        (
+            "project_identity_goal",
+            [
+                ("tujuan proyek", 3), ("latar belakang", 3), ("rumusan masalah", 3), ("siapa pembuat", 3),
+                ("tujuan", 2), ("pembuat", 2), ("penulis", 2), ("oscar", 2), ("dosen", 2),
+                ("junta", 2), ("udinus", 2), ("ftik", 2), ("uas", 2), ("uts", 2), ("manfaat", 2),
+            ],
+            lambda: (
+                "Identitas & Tujuan Proyek KostKu Risk Intelligence:\n"
+                "- Mahasiswa: Oscar Herdian Wijaya (A11.2025.16309) · Dosen: Junta Zeniarja, M.Kom (Penambangan Data FTIK UDINUS).\n"
+                "- Tujuan: mendeteksi dini risiko keterlambatan/gagal bayar sewa kost (H-10 hingga pre-screening calon penghuni baru) "
+                "dengan menggabungkan tagihan/kontrak KostKu, perilaku kamar/IoT, dan tekanan makro-pangan real-time, lalu memetakan tindakan ke 3-Tier SLA."
+            ),
+        ),
+    ]
+
+    scored = []
+    for name, terms, builder in intents:
+        sc = _score_intent_phrases(q_norm_clean, terms)
+        if sc > 0:
+            scored.append((sc, name, builder))
+
+    if not scored:
         return (
-            f"Arsitektur Hierarchical Level Voting memisahkan dua pakar Level-1 agar sinyal perilaku tidak tertindih tagihan: "
-            f"1) XGBoost Environment/IoT/Makro Expert (bobot {round(float(pm.get('w_env', 0.2))*100)}%) dan "
-            f"2) XGBoost Financial/Billing/Contract Expert (bobot {round(float(pm.get('w_fin', 0.8))*100)}%). "
-            f"Keduanya dilatih 3-Fold Out-of-Fold agar bebas overfitting, membentuk 6 meta-fitur, lalu diputuskan oleh Meta Random Forest + Platt Sigmoid Calibration. "
-            f"Hasilnya ROC-AUC {pm_m.get('roc_auc', 0.9489)} dan Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}% (mengungguli CART, Logistic Regression, dan Flat RF).",
+            f"Maaf, pertanyaan \"{question[:120]}\" berada di luar cakupan basis pengetahuan proyek KostKu "
+            "(Asisten ini berjalan mode Grounded Project RAG tanpa API LLM eksternal agar bebas halusinasi).\n\n"
+            "Topik yang bisa saya jawab akurat:\n"
+            "- Diagnosa hasil simulasi aktif (contoh: \"Kenapa skor simulasi saya tinggi?\")\n"
+            "- Arsitektur Hierarchy ML (XGBoost → Soft-Voting → Meta-RF)\n"
+            "- K-Means clustering (tanpa label vs berlabel)\n"
+            "- Perbandingan akurasi model & ablation study\n"
+            "- Data asli vs sintetis, API live Bapanas/Makro, 42 input\n"
+            "- Cold-Start, Self-Learning anti-poisoning, deposit/SLA, deploy/GitHub, & sitasi makalah",
             "KostKu Grounded Project Assistant",
         )
 
-    if any(k in q for k in ("data", "sumber", "api", "sintetis", "real", "bapanas", "uci", "sitasi", "paper")):
-        return (
-            "Sistem menggabungkan sumber empiris & API resmi: "
-            "1) Benchmark kredit riil 30.000 debitur UCI Default Credit (Yeh & Lien, 2009) + 2.251 ledger + 23 record DB KostKu; "
-            "2) Live API real-time: Panel Harga Bapanas RI (termasuk Beras, Telur, Kedelai, Tepung), Yahoo Finance & ECB (USD/IDR, DXY, IHSG, JPY Vol), World Bank CPI, Open-Meteo Cuaca, Kepgub UMK 2026, & Permen ESDM 7/2024; "
-            "3) Data latih 1.000.000 baris disintesis secara kausal (Empirical-Anchored Synthesis) + loop Self-Learning dari log outcome nyata (/api/verification-log/outcome).",
-            "KostKu Grounded Project Assistant",
-        )
+    scored.sort(key=lambda x: x[0], reverse=True)
+    top_sc, top_name, top_builder = scored[0]
+    answer_parts = [top_builder()]
 
-    if any(k in q for k in ("hasil", "skor", "simulasi", "prediksi", "sekarang", "ini")):
-        prob = sim_ctx.get("prob_default_pct")
-        tier = sim_ctx.get("tier_title") or sim_ctx.get("tier_badge")
-        cash = sim_ctx.get("discretionary_cash_idr")
-        if prob is not None:
-            return (
-                f"Pada simulasi yang sedang aktif: probabilitas risiko gagal bayar = {prob}% ({tier}), "
-                f"dengan kas bebas riil = Rp {int(cash):,} setelah sewa, listrik PLN, KHL Bapanas, kantin, komuter, dan tanggungan.",
-                "KostKu Grounded Project Assistant",
-            )
+    # Append a concise secondary answer if a compound question strongly matches 2 distinct intents
+    if len(scored) > 1 and top_name != "greeting":
+        sec_sc, sec_name, sec_builder = scored[1]
+        if sec_name != "greeting" and sec_sc >= 3 and sec_sc >= top_sc * 0.6:
+            answer_parts.append(sec_builder())
 
-    return (
-        f"KostKu Risk Intelligence memprediksi risiko keterlambatan/gagal bayar sewa kost (ROC-AUC {pm_m.get('roc_auc', 0.9489)}, PR-AUC {pm_m.get('pr_auc', 0.9386)}, Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}%, Cold-Start AUC {cs_m.get('roc_auc', 0.8269)}). "
-        "Anda bisa menanyakan tentang: arsitektur Hierarchy ML, hasil K-Means berlabel vs tanpa label, sumber data & API live, sitasi makalah ilmiah, atau hasil simulasi aktif.",
-        "KostKu Grounded Project Assistant",
-    )
+    return "\n\n".join(answer_parts), "KostKu Grounded Project Assistant"
 
 
 @app.route("/api/chat", methods=["POST", "OPTIONS"])
