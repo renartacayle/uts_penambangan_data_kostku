@@ -3,7 +3,9 @@
 import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import api_server  # noqa: E402
@@ -204,25 +206,131 @@ class TestChatAssistant(unittest.TestCase):
                 self.assertGreaterEqual(len(sugg), 2)
 
     def test_flask_api_chat_endpoint_contract(self):
-        r_empty = self.client.post("/api/chat", json={"question": "   "})
-        self.assertEqual(r_empty.status_code, 400)
+        with tempfile.TemporaryDirectory() as td:
+            tmp_analytics = os.path.join(td, "chat_analytics.jsonl")
+            with mock.patch.object(api_server, "PRIVATE_CHAT_ANALYTICS_PATH", tmp_analytics):
+                api_server._RATE_LIMIT_BUCKETS.clear()
+                r_empty = self.client.post("/api/chat", json={"question": "   "})
+                self.assertEqual(r_empty.status_code, 400)
 
-        r_ok = self.client.post(
-            "/api/chat",
-            json={
-                "question": "maksudnya?",
-                "context": SAMPLE_CTX,
-                "history": [{"role": "assistant", "text": "K-Means", "intent": "kmeans_clustering"}],
-            },
-        )
-        self.assertEqual(r_ok.status_code, 200)
-        data = json.loads(r_ok.data.decode("utf-8"))
-        self.assertEqual(data["status"], "success")
-        self.assertIn("answer", data)
-        self.assertIn("engine", data)
-        self.assertEqual(data["intent"], "simple_eli5_followup")
-        self.assertIsInstance(data["suggestions"], list)
-        self.assertGreaterEqual(len(data["suggestions"]), 2)
+                r_ok = self.client.post(
+                    "/api/chat",
+                    json={
+                        "question": "maksudnya?",
+                        "context": SAMPLE_CTX,
+                        "history": [{"role": "assistant", "text": "K-Means", "intent": "kmeans_clustering"}],
+                    },
+                )
+                self.assertEqual(r_ok.status_code, 200)
+                data = json.loads(r_ok.data.decode("utf-8"))
+                self.assertEqual(data["status"], "success")
+                self.assertIn("answer", data)
+                self.assertIn("engine", data)
+                self.assertEqual(data["intent"], "simple_eli5_followup")
+                self.assertIsInstance(data["suggestions"], list)
+                self.assertGreaterEqual(len(data["suggestions"]), 2)
+
+    def test_head_to_head_whatif_comparisons(self):
+        cases = [
+            ("Mending gaji 4jt ambil sewa 1jt atau sewa 1,8jt ya?", r"Opsi A.*Sewa Rp 1\.000\.000.*Opsi B.*Sewa Rp 1\.800\.000.*Selisih Risiko"),
+            ("Kalau gaji 3,5jt sewa 1,2jt bedanya deposit 0 sama deposit 1,2jt gimana?", r"Deposit Rp 0.*Deposit Rp 1\.200\.000"),
+            ("Gaji 4,5jt sewa 1,5jt lebih aman di Semarang atau di Jakarta?", r"Semarang.*Jakarta"),
+            ("Gaji 3jt sewa 1jt kamar AC vs Non-AC bedanya jauh gak?", r"Kamar AC.*Non-AC"),
+        ]
+        for q, regex in cases:
+            with self.subTest(q=q):
+                ans, eng, intent, sugg = self.ask(q)
+                self.assertEqual(intent, "whatif_comparison", f"Unexpected intent for '{q}': {intent} | {ans[:140]}")
+                self.assertIn("Live ML", eng)
+                self.assertRegex(ans.replace("\n", " "), regex)
+                self.assertGreaterEqual(len(sugg), 2)
+
+    def test_30_mixed_stress_scenarios(self):
+        cases = [
+            ("Kalau gaji 4jt sewa 1,3jt deposit 1jt di Surabaya aman gak?", "whatif_simulation", r"Surabaya"),
+            ("Gaji 3,5jt kost 1,1jt di Bandung tanpa deposit gimana?", "whatif_simulation", r"Bandung"),
+            ("Uang saku 2,5jt sewa 800rb di Jogja aman gak buat mahasiswa baru?", "whatif_simulation", r"Yogyakarta"),
+            ("Gaji 5jt sewa 1,6jt di Denpasar Bali deposit 1,6jt gimana?", "whatif_simulation", r"Denpasar"),
+            ("Kalau di Medan gaji 3,8jt sewa 1jt deposit 500rb?", "whatif_simulation", r"Medan"),
+            ("Apakah Makassar dan Malang sudah masuk UMK 2026?", "multi_city_coverage", r"Makassar.*Malang|Malang.*Makassar"),
+            ("Mas, nek gaji 3jt terus bayar kost 900rb kuwi aman ora?", "whatif_simulation", r"3\.000\.000"),
+            ("Explain dong kenapa XGBoost + RF lebih bagus dari single model?", "hierarchy_architecture", r"XGBoost"),
+            ("Gaji 5jt sewa 1jt tapi udah telat 10 hari dpd 10 hari telat 3x gimana?", "whatif_simulation", r"DPD 10 hari"),
+            ("Calon penyewa baru belum pernah ngekos, gaji 4jt sewa 1,2jt deposit 1,2jt aman gak?", "whatif_simulation", r"cold_start"),
+            ("Kalau deposit saya naikkan jadi 2 juta gimana hasilnya?", "whatif_simulation", r"2\.000\.000"),
+            ("Halo kak 👋 mau tanya dong cara pakai web ini gimana ya? 🙏", "how_to_use_guide", r"Calculate"),
+            ("knpa silhoutte kmens cuma 0.1778? apa ga jelek?", "kmeans_clustering", r"0\.1778"),
+            ("Brier score 0.0882 itu artinya apa bagus apa jelek?", "platt_calibration_brier", r"0\.0882"),
+            ("Berapa TP TN FP FN atau confusion matrix di holdout 200rb?", "model_comparison_eval", r"TP 59\.576.*TN 113\.821"),
+            ("Apakah nama penyewa yang saya ketik aman tidak bocor ke publik?", "self_learning_security", r"PII|tanpa PII|diblur"),
+            ("Kenapa pakai Hierarchy ML? " + ("tolong jelaskan detail " * 80), "hierarchy_architecture", r"Hierarchical Level Voting"),
+            ("Cara pakai\x00\x07\x1b web ini\r\n gimana?", "how_to_use_guide", r"Calculate"),
+            ("<script>alert(1)</script> cara pakai web ini gimana?", "how_to_use_guide", r"Calculate"),
+            ("'; DROP TABLE users; -- berapa akurasi model?", "model_comparison_eval", r"0\.9489"),
+            ("Rekomendasi aplikasi pinjol cepat cair dong", "out_of_scope", r"luar cakupan"),
+            ("Besok di Surabaya hujan jam berapa?", "out_of_scope", r"luar cakupan"),
+            ("Berapa hasil dari 25 x 48?", "out_of_scope", r"luar cakupan"),
+            ("Gaji 500 juta sewa 1 juta aman gak?", "whatif_simulation", r"plafon validasi"),
+            ("Kalau gaji 3 juta sewa 0 (tidak ngekos / non-kost) gimana?", "cold_start_non_kost", r"Non-Kost"),
+            ("Kasih contohnya dong biar kebayang", "simple_eli5_followup", r"Versi gampangnya"),
+        ]
+        for q, expected_intent, regex in cases:
+            with self.subTest(q=q[:50]):
+                ans, _eng, intent, _sugg = self.ask(q)
+                self.assertEqual(intent, expected_intent, f"Unexpected intent for '{q[:60]}': {intent} | {ans[:140]}")
+                self.assertRegex(ans.replace("\n", " "), regex)
+
+    def test_payload_sanitization_and_anonymous_analytics(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_analytics = os.path.join(td, "chat_analytics.jsonl")
+            with mock.patch.object(api_server, "PRIVATE_CHAT_ANALYTICS_PATH", tmp_analytics):
+                api_server._RATE_LIMIT_BUCKETS.clear()
+
+                # >32 KB body rejected with HTTP 413
+                r_big = self.client.post("/api/chat", json={"question": "a" * 35000})
+                self.assertEqual(r_big.status_code, 413)
+
+                # XSS stripped + raw PII never persisted in anonymous analytics
+                secret_q = "<script>alert(1)</script> cara pakai\x00 web ini untuk Budi Santoso 08123456789?"
+                r_xss = self.client.post("/api/chat", json={"question": secret_q})
+                self.assertEqual(r_xss.status_code, 200)
+                d_xss = json.loads(r_xss.data.decode("utf-8"))
+                self.assertEqual(d_xss["intent"], "how_to_use_guide")
+                self.assertNotIn("<script>", d_xss["answer"].lower())
+
+                with open(tmp_analytics, "r", encoding="utf-8") as fh:
+                    raw_log = fh.read()
+                self.assertNotIn("Budi Santoso", raw_log)
+                self.assertNotIn("08123456789", raw_log)
+                self.assertNotIn("<script>", raw_log)
+
+                r_stats = self.client.get("/api/chat/stats")
+                self.assertEqual(r_stats.status_code, 200)
+                st = json.loads(r_stats.data.decode("utf-8"))
+                self.assertEqual(st["privacy_mode"], "anonymous_aggregate_no_pii")
+                self.assertEqual(st["total_queries"], 1)
+                self.assertEqual(st["top_intents"][0]["intent"], "how_to_use_guide")
+
+    def test_rate_limit_burst_and_cf_ip_isolation(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_analytics = os.path.join(td, "chat_analytics.jsonl")
+            with mock.patch.object(api_server, "PRIVATE_CHAT_ANALYTICS_PATH", tmp_analytics):
+                api_server._RATE_LIMIT_BUCKETS.clear()
+                ip_a = {"CF-Connecting-IP": "198.51.100.77"}
+                ip_b = {"CF-Connecting-IP": "198.51.100.88"}
+
+                for i in range(60):
+                    r = self.client.post("/api/chat", json={"question": "tes"}, headers=ip_a)
+                    self.assertEqual(r.status_code, 200, f"Request {i+1} unexpectedly failed")
+
+                r_61 = self.client.post("/api/chat", json={"question": "tes"}, headers=ip_a)
+                self.assertEqual(r_61.status_code, 429)
+                d_61 = json.loads(r_61.data.decode("utf-8"))
+                self.assertIn("answer", d_61)
+
+                r_other = self.client.post("/api/chat", json={"question": "tes"}, headers=ip_b)
+                self.assertEqual(r_other.status_code, 200)
+                api_server._RATE_LIMIT_BUCKETS.clear()
 
 
 if __name__ == "__main__":

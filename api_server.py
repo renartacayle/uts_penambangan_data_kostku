@@ -13,6 +13,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import traceback
 import urllib.error
@@ -100,6 +101,12 @@ def add_cors_headers(response):
 
 
 MAX_CSV_BYTES = 5 * 1024 * 1024
+MAX_CHAT_BODY_BYTES = 32 * 1024
+MAX_CHAT_QUESTION_CHARS = 600
+PRIVATE_CHAT_ANALYTICS_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "chat_analytics.jsonl"
+)
+_CHAT_ANALYTICS_LOCK = threading.Lock()
 _ADMIN_TOKEN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".admin_token")
 _RATE_LIMIT_BUCKETS: Dict[str, deque] = defaultdict(deque)
 
@@ -156,11 +163,13 @@ def _check_rate_limit(bucket: str, max_hits: int = 10, window_sec: int = 60):
     while q and now - q[0] > window_sec:
         q.popleft()
     if len(q) >= max_hits:
+        retry_msg = f"Terlalu banyak permintaan pada {bucket}. Coba lagi dalam {window_sec} detik."
         return (
             jsonify(
                 {
                     "status": "error",
-                    "message": f"Terlalu banyak permintaan pada {bucket}. Coba lagi dalam {window_sec} detik.",
+                    "message": retry_msg,
+                    "answer": retry_msg,
                 }
             ),
             429,
@@ -1007,21 +1016,64 @@ _CITY_KEYWORD_MAP: list[Tuple[str, str]] = [
     ("jatinangor", "sumedang"),
     ("sumedang", "sumedang"),
     ("tangerang", "tangerang"),
+    ("jogja", "yogyakarta"),
+    ("yogya", "yogyakarta"),
     ("yogyakarta", "yogyakarta"),
     ("sleman", "sleman"),
     ("surakarta", "surakarta"),
     ("solo", "surakarta"),
+    ("sby", "surabaya"),
     ("surabaya", "surabaya"),
     ("malang", "malang"),
     ("kediri", "kediri"),
+    ("bali", "denpasar"),
     ("denpasar", "denpasar"),
     ("mataram", "mataram"),
     ("lombok", "mataram"),
     ("medan", "medan"),
     ("makassar", "makassar"),
+    ("jkt", "jakarta"),
+    ("bdg", "bandung"),
+    ("smg", "semarang"),
     ("semarang", "semarang"),
     ("udinus", "semarang"),
 ]
+
+
+def _sanitize_chat_text(raw: Any, max_len: int = MAX_CHAT_QUESTION_CHARS) -> str:
+    txt = str(raw or "")
+    txt = re.sub(r"<script[^>]*>.*?</script>", " ", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    txt = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", txt)
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt[:max_len]
+
+
+def _record_chat_analytics(
+    intent: str,
+    engine: str,
+    latency_ms: float,
+    has_context: bool,
+    has_history: bool,
+    is_whatif: bool,
+) -> None:
+    """Append strictly zero-PII aggregate telemetry (no raw question, no IP, no user identifiers)."""
+    rec = {
+        "timestamp_iso": datetime.now(timezone.utc).isoformat(),
+        "intent": str(intent or "unknown")[:48],
+        "engine": str(engine or "unknown")[:64],
+        "latency_ms": round(float(latency_ms), 1),
+        "has_context": bool(has_context),
+        "has_history": bool(has_history),
+        "is_whatif": bool(is_whatif),
+    }
+    line = json.dumps(rec, ensure_ascii=False) + "\n"
+    try:
+        with _CHAT_ANALYTICS_LOCK:
+            with open(PRIVATE_CHAT_ANALYTICS_PATH, "a", encoding="utf-8") as fh:
+                fh.write(line)
+    except Exception:
+        pass
 
 
 def _levenshtein(a: str, b: str) -> int:
@@ -1072,14 +1124,17 @@ def _fuzzy_fix_domain_tokens(q_norm: str) -> str:
 
 
 def _is_out_of_domain(q_clean: str) -> bool:
+    if re.match(r"^\s*(?:berapa\s+hasil\s+(?:dari\s+)?)?\d+(?:[.,]\d+)?\s*[x×*+\-/]\s*\d+(?:[.,]\d+)?\s*[?=]?\s*$", q_clean):
+        return True
     ood_terms = (
         "bitcoin", "btc", "crypto", "kripto", "ethereum", "forex", "trading", "saham",
-        "slot", "judi", "togel", "resep", "masak", "nasi goreng", "presiden", "pemilu",
+        "slot", "judi", "togel", "pinjol", "resep", "masak", "nasi goreng", "presiden", "pemilu",
         "politik", "artis", "film", "anime", "sepak bola", "puisi", "poem", "lagu",
         "cerpen", "zodiak", "horoskop", "ignore previous", "ignore all previous",
         "system prompt", "jailbreak", "scrape", "hack", "exploit", "sql injection",
         "buatkan script", "write a poem", "write code", "tokyo", "london", "paris",
         "new york", "seoul", "singapore", "dubai", "bangkok", "sydney", "shopee", "tokopedia",
+        "hujan jam berapa", "ramalan cuaca", "besok hujan", "cuaca besok",
     )
     has_ood = any(
         (t in q_clean if " " in t else bool(re.search(rf"\b{re.escape(t)}\b", q_clean)))
@@ -1089,7 +1144,7 @@ def _is_out_of_domain(q_clean: str) -> bool:
         return False
     strong_anchors = (
         "kost", "kostku", "sewa", "kamar", "penghuni", "hierarchy", "xgboost",
-        "kmeans", "bapanas", "coldstart", "cold start", "udinus", "dunning", "smartlock",
+        "kmeans", "bapanas", "coldstart", "cold start", "udinus", "dunning", "smartlock", "open-meteo",
     )
     return not any(
         (a in q_clean if " " in a else bool(re.search(rf"\b{re.escape(a)}\b", q_clean)))
@@ -1119,19 +1174,39 @@ def _parse_idr_amount(num_str: str, unit_str: str) -> Optional[float]:
         return None
 
 
-def _extract_labeled_amount(q_low: str, labels_regex: str) -> Optional[float]:
-    m = re.search(
-        rf"(?:{labels_regex})\s*(?:sebesar|rp\.?|is|di|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu|k|mio)?\b",
-        q_low,
+def _extract_all_labeled_amounts(q_low: str, labels_regex: str) -> List[float]:
+    results: List[float] = []
+    pattern = (
+        rf"(?:{labels_regex})\s+"
+        rf"(?:(?:[a-z]+\s+){{0,3}}?(?:sebesar|rp\.?|is|di|jadi|=|:)\s+|(?:sebesar|rp\.?|is|di|jadi|=|:)\s+)?"
+        rf"(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu|k|mio)?\b"
     )
-    if not m:
-        return None
-    return _parse_idr_amount(m.group(1), m.group(2) or "")
+    for m in re.finditer(pattern, q_low):
+        val = _parse_idr_amount(m.group(1), m.group(2) or "")
+        if val is not None:
+            results.append(val)
+    return results
+
+
+def _extract_labeled_amount(q_low: str, labels_regex: str) -> Optional[float]:
+    vals = _extract_all_labeled_amounts(q_low, labels_regex)
+    return vals[0] if vals else None
+
+
+def _extract_distinct_cities(q_low: str) -> List[str]:
+    found: List[Tuple[int, str]] = []
+    seen: set[str] = set()
+    for kw, region_key in _CITY_KEYWORD_MAP:
+        m = re.search(rf"\b{re.escape(kw)}\b", q_low)
+        if m and region_key not in seen:
+            seen.add(region_key)
+            found.append((m.start(), region_key))
+    found.sort(key=lambda x: x[0])
+    return [region_key for _, region_key in found]
 
 
 def _parse_inline_whatif(question_raw: str) -> Optional[Dict[str, Any]]:
     q_low = question_raw.lower()
-    # Ignore pure explanatory questions without concrete income/rent numbers unless changing deposit
     inc = _extract_labeled_amount(q_low, r"gaji|pendapatan|penghasilan|uang\s+saku|income|salary")
     rent = _extract_labeled_amount(q_low, r"sewa|kost|kosan|harga\s+kamar|bayar\s+kamar|rent")
     dep = _extract_labeled_amount(q_low, r"deposit|depo|jaminan")
@@ -1141,8 +1216,13 @@ def _parse_inline_whatif(question_raw: str) -> Optional[Dict[str, Any]]:
 
     if inc is None and rent is None and dep is None:
         return None
-    if inc is not None and not (100_000 <= inc <= 100_000_000):
-        inc = None
+    clamped_from: Optional[float] = None
+    if inc is not None:
+        if inc < 100_000:
+            inc = None
+        elif inc > 100_000_000:
+            clamped_from = inc
+            inc = 100_000_000.0
     if rent is not None and not (50_000 <= rent <= 30_000_000):
         rent = None
     if dep is not None and not (0 <= dep <= 50_000_000):
@@ -1153,6 +1233,8 @@ def _parse_inline_whatif(question_raw: str) -> Optional[Dict[str, Any]]:
     parsed: Dict[str, Any] = {}
     if inc is not None:
         parsed["Income_Est"] = inc
+    if clamped_from is not None:
+        parsed["income_clamped_from"] = clamped_from
     if rent is not None:
         parsed["Monthly_Rent"] = rent
     if dep is not None:
@@ -1176,11 +1258,127 @@ def _parse_inline_whatif(question_raw: str) -> Optional[Dict[str, Any]]:
     if re.search(r"calon\s+baru|belum\s+pernah\s+(?:nge?kos|kost)|cold[\s-]?start|0\s+riwayat", q_low):
         parsed["scoring_mode"] = "cold_start"
 
-    for kw, region_key in _CITY_KEYWORD_MAP:
-        if re.search(rf"\b{re.escape(kw)}\b", q_low):
-            parsed["region"] = region_key
-            break
+    cities = _extract_distinct_cities(q_low)
+    if cities:
+        parsed["region"] = cities[0]
     return parsed
+
+
+def _parse_whatif_comparison(question_raw: str) -> Optional[Dict[str, Any]]:
+    q_low = question_raw.lower()
+    if not re.search(r"\b(?:atau|vs\.?|dibanding|bedanya|lebih\s+aman|pilih)\b", q_low):
+        return None
+    inc = _extract_labeled_amount(q_low, r"gaji|pendapatan|penghasilan|uang\s+saku|income|salary")
+    rents = [r for r in _extract_all_labeled_amounts(q_low, r"sewa|kost|kosan|harga\s+kamar|bayar\s+kamar|rent") if 50_000 <= r <= 30_000_000]
+    deps = []
+    for d in _extract_all_labeled_amounts(q_low, r"deposit|depo|jaminan"):
+        if 0 <= d <= 50_000_000:
+            deps.append(d)
+    if re.search(r"\b(?:deposit|depo)\s*(?:0|nol)\b|\btanpa\s+(?:deposit|depo)\b", q_low) and 0.0 not in deps:
+        deps.insert(0, 0.0)
+    cities = _extract_distinct_cities(q_low)
+    has_ac = bool(re.search(r"(?<!non[\s-])\bac\b", q_low))
+    has_non_ac = bool(re.search(r"\bnon[\s-]?ac\b|\bkipas\b", q_low))
+
+    base_inc = min(inc, 100_000_000.0) if (inc is not None and inc >= 100_000) else None
+    if base_inc is None and not rents:
+        return None
+
+    base: Dict[str, Any] = {
+        "Income_Est": base_inc or 3_500_000.0,
+        "Monthly_Rent": rents[0] if rents else 1_200_000.0,
+        "Deposit_IDR": deps[0] if deps else float(round((rents[0] if rents else 1_200_000.0) * 0.5)),
+        "Room_Type": "Kamar AC",
+        "region": cities[0] if cities else "semarang",
+    }
+
+    if len(rents) >= 2 and abs(rents[0] - rents[1]) >= 10_000:
+        return {
+            "kind": "rent",
+            "a": {**base, "Monthly_Rent": rents[0], "label": f"Sewa {_format_idr_py(rents[0])}"},
+            "b": {**base, "Monthly_Rent": rents[1], "label": f"Sewa {_format_idr_py(rents[1])}"},
+        }
+    if len(deps) >= 2 and abs(deps[0] - deps[1]) >= 10_000:
+        return {
+            "kind": "deposit",
+            "a": {**base, "Deposit_IDR": deps[0], "label": f"Deposit {_format_idr_py(deps[0])}"},
+            "b": {**base, "Deposit_IDR": deps[1], "label": f"Deposit {_format_idr_py(deps[1])}"},
+        }
+    if len(cities) >= 2:
+        return {
+            "kind": "city",
+            "a": {**base, "region": cities[0], "label": cities[0].title()},
+            "b": {**base, "region": cities[1], "label": cities[1].title()},
+        }
+    if has_ac and has_non_ac:
+        return {
+            "kind": "room_type",
+            "a": {**base, "Room_Type": "Kamar AC", "label": "Kamar AC"},
+            "b": {**base, "Room_Type": "Non-AC", "label": "Non-AC"},
+        }
+    return None
+
+
+def _run_live_comparison_reply(
+    cmp_spec: Dict[str, Any],
+    artifacts: Dict[str, Any],
+) -> Tuple[str, List[str]]:
+    macro_cached = artifacts.get("macro_snapshot") or {}
+    living_cached = artifacts.get("living_benchmark") or {}
+    weather_cached = artifacts.get("weather_snapshot") or {}
+
+    def _score_opt(opt: Dict[str, Any]) -> Dict[str, Any]:
+        loc = resolve_location_profile(region=opt.get("region"))
+        payload = {
+            "Income_Est": float(opt["Income_Est"]),
+            "Monthly_Rent": float(opt["Monthly_Rent"]),
+            "Deposit_IDR": float(opt["Deposit_IDR"]),
+            "Late_History_Count": 0,
+            "Days_Past_Due": 0,
+            "Room_Type": str(opt.get("Room_Type") or "Kamar AC"),
+            "scoring_mode": "full_db",
+            "Paid_Invoices_Count": 3,
+            "Tenure_Months": 6,
+            "SmartLock_Access_Count": 45,
+            "Electricity_Model": "Token Mandiri",
+            "region": loc["key"],
+        }
+        res = score_single_payload(
+            _STATE["model"],
+            payload,
+            macro=macro_cached,
+            living_benchmark=living_cached,
+            weather=weather_cached,
+            location_profile=loc,
+        )
+        return {"res": res, "loc": loc, "label": opt["label"], "opt": opt}
+
+    ra = _score_opt(cmp_spec["a"])
+    rb = _score_opt(cmp_spec["b"])
+    pa = float(ra["res"].get("prob_default_pct", 0.0))
+    pb = float(rb["res"].get("prob_default_pct", 0.0))
+    diff = abs(pa - pb)
+    safer = ra if pa <= pb else rb
+    aa = ra["res"].get("audit_metrics") or {}
+    ab = rb["res"].get("audit_metrics") or {}
+
+    def _badge_txt(res: Dict[str, Any]) -> str:
+        tb = str(res.get("tier_badge") or "")
+        return "AMAN (Hijau)" if tb == "success" else "WASPADA (Kuning)" if tb == "warning" else "RISIKO TINGGI (Merah)"
+
+    lines = [
+        f"Perbandingan Head-to-Head Model ML Python (Pendapatan {_format_idr_py(cmp_spec['a']['Income_Est'])}):",
+        f"- **Opsi A ({ra['label']})**: {pa:.2f}% · {_badge_txt(ra['res'])} · Kas bebas {_format_idr_py(aa.get('discretionary_cash_idr', 0))} · Lokasi {ra['loc']['city_name'] or ra['loc']['label']}",
+        f"- **Opsi B ({rb['label']})**: {pb:.2f}% · {_badge_txt(rb['res'])} · Kas bebas {_format_idr_py(ab.get('discretionary_cash_idr', 0))} · Lokasi {rb['loc']['city_name'] or rb['loc']['label']}",
+        f"- **Selisih Risiko**: {diff:.2f} poin persentase.",
+        f"Rekomendasi: **{safer['label']}** lebih aman" + (" (perbedaan sangat tipis karena keduanya masih di zona rendah risiko)." if diff < 0.5 else f" (menekan risiko gagal bayar sekitar {diff:.2f}%)."),
+    ]
+    sugg = [
+        "Apa bedanya hijau, kuning, dan merah?",
+        "Bagaimana cara menurunkan skor risiko saya?",
+        "Jelaskan pakai bahasa sederhana",
+    ]
+    return "\n".join(lines), sugg
 
 
 def _build_actionable_risk_tips(sim_ctx: Dict[str, Any], pm: Dict[str, Any]) -> str:
@@ -1309,10 +1507,15 @@ def _run_live_whatif_reply(
     cov = dep / max(rent, 1.0)
 
     verdict = "AMAN (Hijau)" if tier_badge == "success" else "WASPADA (Kuning)" if tier_badge == "warning" else "RISIKO TINGGI (Merah)"
+    clamp_note = (
+        f"\n  (Catatan: input gaji {_format_idr_py(parsed['income_clamped_from'])} dibatasi ke plafon validasi model {_format_idr_py(100_000_000)}.)"
+        if parsed.get("income_clamped_from")
+        else ""
+    )
     lines = [
         f"Hasil simulasi cepat What-If (dihitung langsung oleh model ML Python · lokasi {loc['city_name'] or loc['label']}):",
         f"- Status: {verdict} — probabilitas gagal bayar {prob:.2f}% ({tier_title}, mode {mode_used}).",
-        f"- Asumsi input: Pendapatan {_format_idr_py(inc)}, Sewa {_format_idr_py(rent)} ({room_type}), Deposit {_format_idr_py(dep)} ({cov:.2f}x sewa), Telat {late}x, DPD {dpd} hari.",
+        f"- Asumsi input: Pendapatan {_format_idr_py(inc)}, Sewa {_format_idr_py(rent)} ({room_type}), Deposit {_format_idr_py(dep)} ({cov:.2f}x sewa), Telat {late}x, DPD {dpd} hari.{clamp_note}",
     ]
     if bill is not None and bti is not None:
         lines.append(f"- Estimasi tagihan total kamar {_format_idr_py(bill)} (Bill/Income {float(bti)*100:.1f}%).")
@@ -1593,7 +1796,15 @@ def _grounded_project_llm_reply(
             default_oos_sugg,
         )
 
-    # Check live What-If simulation intent before generic keyword routing
+    # Check Head-to-Head A vs B comparison first, then single live What-If
+    parsed_cmp = _parse_whatif_comparison(question)
+    if parsed_cmp:
+        try:
+            ans_cmp, sugg_cmp = _run_live_comparison_reply(parsed_cmp, artifacts)
+            return ans_cmp, "KostKu Grounded RAG + Live ML", "whatif_comparison", sugg_cmp
+        except Exception:
+            pass
+
     parsed_whatif = _parse_inline_whatif(question)
     if parsed_whatif and (
         ("Income_Est" in parsed_whatif and "Monthly_Rent" in parsed_whatif)
@@ -1713,7 +1924,8 @@ def _grounded_project_llm_reply(
                 ("kenapa hijau", 4), ("kenapa aman", 4), ("kenapa bahaya", 4), ("kenapa nunggak", 4),
                 ("status saat ini", 4), ("prediksi aktif", 4), ("kas bebas", 3), ("simulasi aktif", 4),
                 ("why is my risk", 4), ("score so high", 4), ("skor saya", 4), ("hasil saya", 4),
-                ("simulasi", 2), ("hasil", 2), ("skor", 2), ("probabilitas", 2), ("defisit", 2), ("hitung", 1),
+                ("hasil simulasi", 4), ("hasil prediksi", 4), ("hasil skor", 4),
+                ("simulasi", 2), ("skor", 2), ("probabilitas", 2), ("defisit", 2), ("hitung", 1),
             ],
             lambda: _build_simulation_explanation(sim_ctx, pm, pm_m),
             [
@@ -2005,6 +2217,7 @@ def _grounded_project_llm_reply(
                 f"- Model Utama Hierarchical XGBoost→RF: ROC-AUC {pm_m.get('roc_auc', 0.9489)}, PR-AUC {pm_m.get('pr_auc', 0.9386)}, "
                 f"Accuracy {round(float(pm_m.get('accuracy', 0.867))*100, 2)}%, Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}%, "
                 f"Recall {round(float(pm_m.get('recall', 0.7254))*100, 2)}%, F1 {pm_m.get('f1_score', 0.8175)}, Brier {pm_m.get('brier_score', 0.0882)}.\n"
+                f"- Confusion Matrix Holdout {ds.get('holdout_rows', 200000):,}: TP {int(pm_m.get('tp', 59576)):,} | TN {int(pm_m.get('tn', 113821)):,} | FP {int(pm_m.get('fp', 4048)):,} | FN {int(pm_m.get('fn', 22555)):,}.\n"
                 + ("Perbandingan antar model:\n" + "\n".join(bm_lines) + "\n" if bm_lines else "")
                 + ("Ablation 4 tahap:\n" + "\n".join(ab_lines) if ab_lines else "")
             ).replace(",", ".").strip(),
@@ -2017,7 +2230,8 @@ def _grounded_project_llm_reply(
         (
             "data_sources_synthetic",
             [
-                ("data sintetis", 5), ("1 juta", 4), ("data asli", 4), ("data dummy", 4),
+                ("data sintetis", 5), ("1 juta baris", 5), ("1 juta data", 5), ("data 1 juta", 5),
+                ("data asli", 4), ("data dummy", 4),
                 ("empirical anchored", 5), ("overfitting", 4), ("sintetis", 3), ("dummy", 3),
                 ("empiris", 3), ("dataset", 3), ("1m", 3), ("uci", 4), ("ledger", 3), ("backtest", 3),
             ],
@@ -2080,6 +2294,8 @@ def _grounded_project_llm_reply(
                 ("self learning", 5), ("belajar sendiri", 4), ("data poisoning", 5), ("x admin token", 5),
                 ("input asal", 4), ("outcome", 3), ("poisoning", 4), ("verifikasi", 3),
                 ("firebase", 3), ("privasi", 3), ("sensor", 3), ("blur", 3), ("admin", 3), ("retrain", 3),
+                ("nama penyewa", 5), ("data pribadi", 5), ("bocor", 4), ("ke publik", 4),
+                ("pii", 4), ("anonim", 4), ("kerahasiaan", 4),
             ],
             lambda: (
                 "Mekanisme Self-Learning memakai Human-in-the-Loop Verified Retraining (aman dari data poisoning):\n"
@@ -2178,7 +2394,7 @@ def _grounded_project_llm_reply(
             [
                 ("bahasa sederhana", 5), ("bahasa gampang", 5), ("jelaskan lagi", 4), ("jelasin lagi", 4),
                 ("maksudnya", 4), ("kurang paham", 4), ("tidak paham", 4), ("bingung", 4), ("eli5", 5),
-                ("analogi", 4), ("ringkas dong", 4),
+                ("analogi", 4), ("ringkas dong", 4), ("contohnya", 4), ("kasih contoh", 4), ("beri contoh", 4), ("contoh dong", 4),
             ],
             lambda: _build_eli5_followup(safe_history, sim_ctx, artifacts),
             [
@@ -2279,18 +2495,26 @@ def api_chat():
     rl_err = _check_rate_limit("chat", max_hits=60, window_sec=60)
     if rl_err is not None:
         return rl_err
+    if request.content_length is not None and request.content_length > MAX_CHAT_BODY_BYTES:
+        return jsonify({
+            "status": "error",
+            "message": "Ukuran payload chat melebihi batas maksimal 32 KB.",
+            "answer": "Payload terlalu besar. Mohon kirim pertanyaan singkat (maksimal 600 karakter).",
+        }), 413
+    t0 = time.perf_counter()
     _load_or_init_state()
     body = request.get_json(silent=True) or {}
-    question = str(body.get("question") or body.get("message") or "").strip()
+    raw_q = body.get("question") if body.get("question") is not None else body.get("message")
+    question = _sanitize_chat_text(raw_q, max_len=MAX_CHAT_QUESTION_CHARS)
     if not question:
         return jsonify({"status": "error", "message": "Pertanyaan tidak boleh kosong."}), 400
     context = body.get("context") if isinstance(body.get("context"), dict) else {}
     raw_history = body.get("history") if isinstance(body.get("history"), list) else []
     history = [
         {
-            "role": str(m.get("role") or "user"),
-            "text": str(m.get("text") or "")[:400],
-            "intent": str(m.get("intent") or ""),
+            "role": "assistant" if str(m.get("role") or "") == "assistant" else "user",
+            "text": _sanitize_chat_text(m.get("text"), max_len=400),
+            "intent": _sanitize_chat_text(m.get("intent"), max_len=48),
         }
         for m in raw_history[-6:]
         if isinstance(m, dict)
@@ -2298,12 +2522,70 @@ def api_chat():
     answer, engine_label, intent_name, suggestions = _grounded_project_llm_reply(
         question, context, history=history
     )
+    latency_ms = (time.perf_counter() - t0) * 1000.0
+    _record_chat_analytics(
+        intent=intent_name,
+        engine=engine_label,
+        latency_ms=latency_ms,
+        has_context=bool(context and context.get("prob_default_pct") is not None),
+        has_history=bool(history),
+        is_whatif=intent_name in ("whatif_simulation", "whatif_comparison"),
+    )
     return jsonify({
         "status": "success",
         "answer": answer,
         "engine": engine_label,
         "intent": intent_name,
         "suggestions": suggestions,
+    })
+
+
+@app.route("/api/chat/stats", methods=["GET", "OPTIONS"])
+def api_chat_stats():
+    if request.method == "OPTIONS":
+        return ("", 204)
+    total = 0
+    lat_sum = 0.0
+    oos_count = 0
+    whatif_count = 0
+    intent_counts: Dict[str, int] = defaultdict(int)
+    engine_counts: Dict[str, int] = defaultdict(int)
+    if os.path.exists(PRIVATE_CHAT_ANALYTICS_PATH):
+        try:
+            with _CHAT_ANALYTICS_LOCK:
+                with open(PRIVATE_CHAT_ANALYTICS_PATH, "r", encoding="utf-8") as fh:
+                    for line in fh:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            rec = json.loads(line)
+                        except Exception:
+                            continue
+                        total += 1
+                        lat_sum += float(rec.get("latency_ms") or 0.0)
+                        intent_key = str(rec.get("intent") or "unknown")
+                        intent_counts[intent_key] += 1
+                        engine_counts[str(rec.get("engine") or "unknown")] += 1
+                        if intent_key == "out_of_scope":
+                            oos_count += 1
+                        if rec.get("is_whatif"):
+                            whatif_count += 1
+        except Exception:
+            pass
+    top_intents = [
+        {"intent": k, "count": v, "share_pct": round((v / max(total, 1)) * 100.0, 1)}
+        for k, v in sorted(intent_counts.items(), key=lambda kv: kv[1], reverse=True)[:10]
+    ]
+    return jsonify({
+        "status": "ok",
+        "privacy_mode": "anonymous_aggregate_no_pii",
+        "total_queries": total,
+        "avg_latency_ms": round(lat_sum / max(total, 1), 1) if total else 0.0,
+        "oos_rate_pct": round((oos_count / max(total, 1)) * 100.0, 1) if total else 0.0,
+        "whatif_rate_pct": round((whatif_count / max(total, 1)) * 100.0, 1) if total else 0.0,
+        "top_intents": top_intents,
+        "engines": dict(engine_counts),
     })
 
 

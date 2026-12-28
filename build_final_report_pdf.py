@@ -289,7 +289,7 @@ def build_pdf() -> None:
         ["2. Preprocessing & Feature Engineering", "Sanitasi outlier, Non-Kost auto-zero, clamping rasio (Bill/Income [0..3], Rent/Income [0..2,5]), Z-Score + OHE pada 800k data latih, serta derivasi interaksi (Late_Rent_Interact, Commute_Cost_IDR, Discretionary_Cash, Thermal_AC_Load T+RH, Macro_Stress_Idx) tanpa target leakage."],
         ["3. Training & Distilasi (1.000.000 Baris)", "Penjangkaran empiris (30k UCI Credit + 2.251 ledger + seri 5Y) -> sintesis 1M baris -> 3-Fold OOF training (XGBoost Env 0,20 + Fin 0,80 -> Meta-RF) -> kalibrasi F0.5/Youden J -> distilasi ke Edge Tiny-GBDT (85 Full-DB + 30 Cold-Start trees, borderline weighted)."],
         ["4. Thinking Internal & Self-Learning", "Router memilih Full-DB jika Sewa > 0 & ada histori atau Cold-Start/Non-Kost jika 0 histori. Output: Probabilitas P (0–100%), Top Risk & Protective Drivers, Tier 1/2/3 SLA, serta loop Self-Learning dari outcome nyata (actual_outcome = 0/1) via /api/train/realtime."],
-        ["5. UX Dashboard Live (riuph.me)", "Split Kiri = AUTO FILL API (Read-Only: FX/IHSG/Bapanas/Cuaca/UMK) & Kanan = FILL MANUAL (Utama + 11 Opsional + Katalog Elektronik Custom), tombol Calculate, K-Means Cluster (Berlabel vs Tanpa Label), serta Asisten LLM seputar proyek."],
+        ["5. UX Dashboard Live (riuph.me)", "Split Kiri = AUTO FILL API (Read-Only: FX/IHSG/Bapanas/Cuaca/UMK) & Kanan = FILL MANUAL (Utama + 11 Opsional + Katalog Elektronik Custom), tombol Calculate, K-Means Cluster (Berlabel vs Tanpa Label), serta Asisten AI 30-Intent Grounded RAG + Live What-If & Komparasi A vs B."],
     ]
     story.append(_styled_table(ai_flow_rows, [page_w * 0.27, page_w * 0.73]))
     story.append(Spacer(1, 5))
@@ -783,6 +783,12 @@ def build_pdf() -> None:
     story.append(
         Paragraph(
             f"<b>9.1 Pengungkapan Keterbatasan Empiris:</b> {ep['honest_disclosure']} Validasi lanjutan pada populasi penghuni baru dipantau melalui pencatatan outcome bulanan pada endpoint <i>/api/verification-log/outcome</i> untuk menghitung <i>real_world_accuracy_pct</i>.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>9.1b Asisten AI Proyek (30-Intent Grounded RAG + Live What-If &amp; Telemetri Anonim):</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi cepat What-If maupun perbandingan Head-to-Head A vs B (dua tarif sewa, dua deposit, dua kota, atau Kamar AC vs Non-AC), (3) multi-turn follow-up penjelasan sederhana (ELI5) berbasis <i>history</i> 6 pesan, (4) guard out-of-scope ketat &amp; sanitasi payload (strip tag HTML/script, control char, batas 32 KB, rate-limit 60/60s per <i>CF-Connecting-IP</i>), serta (5) telemetri agregat frekuensi intent bebas PII melalui <i>GET /api/chat/stats</i> (tanpa teks pertanyaan mentah, IP, maupun identitas penguji).",
             style_body,
         )
     )

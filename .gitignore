@@ -5,6 +5,7 @@ dataset_kostku_*.csv
 empirical_*.csv
 .admin_token
 ml_verification_logs.jsonl
+chat_analytics.jsonl
 *.png
 *.pdf
 proposal_*.html
