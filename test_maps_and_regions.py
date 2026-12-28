@@ -148,9 +148,17 @@ class MapsAndRegionsRegressionTests(unittest.TestCase):
             self.assertEqual(res_log.status_code, 200)
             self.assertEqual(res_log.get_json()["log_id"], "test-log-001")
 
+            self.assertEqual(
+                client.post(
+                    "/api/verification-log/outcome",
+                    json={"log_id": "test-log-001", "actual_outcome": 1},
+                ).status_code,
+                401,
+            )
             res_out = client.post(
                 "/api/verification-log/outcome",
                 json={"log_id": "test-log-001", "actual_outcome": 1},
+                headers={"X-Admin-Token": api_server._get_admin_token()},
             )
             self.assertEqual(res_out.status_code, 200)
             self.assertEqual(res_out.get_json()["actual_outcome"], 1)

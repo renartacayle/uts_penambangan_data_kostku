@@ -85,7 +85,7 @@ def _load_or_init_state() -> None:
 
 @app.after_request
 def add_cors_headers(response):
-    origin = request.headers.get("Origin", "*")
+    origin = (request.headers.get("Origin") or "").strip()
     allowed_origins = {
         "https://riuph.me",
         "https://www.riuph.me",
@@ -94,21 +94,40 @@ def add_cors_headers(response):
         "http://127.0.0.1:5173",
         "http://localhost:4173",
     }
-    response.headers["Access-Control-Allow-Origin"] = origin if origin in allowed_origins else "*"
+    if origin and (
+        origin in allowed_origins
+        or re.fullmatch(r"https://[a-z0-9-]+\.riuph-web\.pages\.dev", origin)
+    ):
+        response.headers["Access-Control-Allow-Origin"] = origin
+    response.headers["Vary"] = "Origin"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Admin-Token"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
 
 MAX_CSV_BYTES = 5 * 1024 * 1024
+MAX_CSV_ROWS = 100_000
+MAX_PREDICT_BODY_BYTES = 64 * 1024
+MAX_LOG_BODY_BYTES = 64 * 1024
+MAX_MAPS_URL_CHARS = 1024
 MAX_CHAT_BODY_BYTES = 32 * 1024
 MAX_CHAT_QUESTION_CHARS = 600
 PRIVATE_CHAT_ANALYTICS_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "chat_analytics.jsonl"
 )
 _CHAT_ANALYTICS_LOCK = threading.Lock()
+_VERIFICATION_LOG_LOCK = threading.Lock()
 _ADMIN_TOKEN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".admin_token")
 _RATE_LIMIT_BUCKETS: Dict[str, deque] = defaultdict(deque)
+
+
+def _sanitize_csv_filename(raw_name: Any) -> str:
+    base = os.path.basename(str(raw_name or "")).strip()
+    base = re.sub(r"[^A-Za-z0-9._ -]", "_", base).lstrip(". ").strip()
+    return base[:120] if base else "uploaded_dataset.csv"
 
 
 def _get_admin_token() -> str:
@@ -297,8 +316,16 @@ def api_diagnostics():
     return jsonify(art)
 
 
-@app.route("/api/kostku/tenants", methods=["GET"])
+@app.route("/api/kostku/tenants", methods=["GET", "OPTIONS"])
 def api_kostku_tenants():
+    if request.method == "OPTIONS":
+        return ("", 204)
+    auth_err = _require_admin_auth()
+    if auth_err is not None:
+        return auth_err
+    rl_err = _check_rate_limit("kostku_tenants", max_hits=15, window_sec=60)
+    if rl_err is not None:
+        return rl_err
     _load_or_init_state()
     macro = fetch_live_macro()
     weather = fetch_live_weather()
@@ -393,7 +420,12 @@ def api_train_realtime():
 
 @app.route("/api/maps/resolve", methods=["GET"])
 def api_maps_resolve():
+    rl_err = _check_rate_limit("maps_resolve", max_hits=30, window_sec=60)
+    if rl_err is not None:
+        return rl_err
     raw_url = request.args.get("url", "").strip()
+    if len(raw_url) > MAX_MAPS_URL_CHARS:
+        return jsonify({"status": "error", "message": "Panjang URL Google Maps melebihi batas maksimal 1024 karakter."}), 400
     resolved = resolve_google_maps_short_url(raw_url)
     if not resolved:
         return (
@@ -413,6 +445,11 @@ def api_maps_resolve():
 def api_predict():
     if request.method == "OPTIONS":
         return ("", 204)
+    rl_err = _check_rate_limit("predict", max_hits=60, window_sec=60)
+    if rl_err is not None:
+        return rl_err
+    if request.content_length is not None and request.content_length > MAX_PREDICT_BODY_BYTES:
+        return jsonify({"status": "error", "message": "Ukuran payload prediksi melebihi batas maksimal 64 KB."}), 413
     _load_or_init_state()
     try:
         payload = request.get_json(silent=True) or request.form.to_dict()
@@ -509,22 +546,41 @@ def api_train_csv():
         source_name = "uploaded_dataset.csv"
         if "file" in request.files:
             f = request.files["file"]
-            source_name = f.filename or source_name
+            source_name = _sanitize_csv_filename(f.filename or source_name)
             raw_bytes = f.read(MAX_CSV_BYTES + 1)
             if len(raw_bytes) > MAX_CSV_BYTES:
                 return jsonify({"status": "error", "message": "Ukuran file CSV melebihi batas maksimal 5 MB."}), 413
-            raw_text = raw_bytes.decode("utf-8-sig")
+            try:
+                raw_text = raw_bytes.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                return jsonify({"status": "error", "message": "Encoding file CSV tidak valid (wajib UTF-8)."}), 400
         else:
             body = request.get_json(silent=True) or {}
-            raw_text = body.get("csv_text", "")
+            raw_text = str(body.get("csv_text") or "")
             if len(raw_text.encode("utf-8", errors="ignore")) > MAX_CSV_BYTES:
                 return jsonify({"status": "error", "message": "Ukuran teks CSV melebihi batas maksimal 5 MB."}), 413
-            source_name = body.get("filename", source_name)
+            source_name = _sanitize_csv_filename(body.get("filename") or source_name)
 
+        if "\x00" in raw_text:
+            return jsonify({"status": "error", "message": "File CSV mengandung karakter null tidak valid."}), 400
         if not raw_text.strip():
             return jsonify({"status": "error", "message": "File CSV kosong."}), 400
 
-        df = pd.read_csv(io.StringIO(raw_text))
+        try:
+            df = pd.read_csv(io.StringIO(raw_text))
+        except pd.errors.ParserError:
+            return jsonify({"status": "error", "message": "Format CSV rusak atau tidak dapat di-parse."}), 400
+        if len(df) > MAX_CSV_ROWS:
+            return jsonify({"status": "error", "message": f"Jumlah baris CSV melebihi batas maksimal {MAX_CSV_ROWS:,} baris."}), 413
+        for col in df.select_dtypes(include=["object"]).columns:
+            def _clean_cell(val: Any) -> Any:
+                if not isinstance(val, str):
+                    return val
+                s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", val)
+                if s and s[0] in ("=", "+", "@") and not re.fullmatch(r"[+-]?\d+(?:[.,]\d+)?", s):
+                    s = s.lstrip("=+@")
+                return s
+            df[col] = df[col].map(_clean_cell)
         required = LEGACY_REQUIRED_FEATURE_COLUMNS + ["Payment_Status"]
         missing = [c for c in required if c not in df.columns]
         if missing:
@@ -688,6 +744,8 @@ def api_verification_log():
     rl_err = _check_rate_limit("verification_log", max_hits=30, window_sec=60)
     if rl_err is not None:
         return rl_err
+    if request.content_length is not None and request.content_length > MAX_LOG_BODY_BYTES:
+        return jsonify({"status": "error", "message": "Ukuran payload log verifikasi melebihi batas maksimal 64 KB."}), 413
     try:
         body = request.get_json(silent=True) or {}
         log_id = str(body.get("log_id") or uuid.uuid4())
@@ -729,8 +787,9 @@ def api_verification_log():
             "firebase_node": FIREBASE_RTDB_NODE,
             "firebase_key": fb_key,
         }
-        with open(PRIVATE_VERIFICATION_LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record_to_store, ensure_ascii=False) + "\n")
+        with _VERIFICATION_LOG_LOCK:
+            with open(PRIVATE_VERIFICATION_LOG_PATH, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record_to_store, ensure_ascii=False) + "\n")
 
         return jsonify(
             {
@@ -755,6 +814,9 @@ def api_verification_log_outcome():
     """Record ground-truth end-of-month payment outcome (0=Lunas, 1=Nunggak) for a logged verification run."""
     if request.method == "OPTIONS":
         return ("", 204)
+    auth_err = _require_admin_auth()
+    if auth_err is not None:
+        return auth_err
     rl_err = _check_rate_limit("verification_outcome", max_hits=30, window_sec=60)
     if rl_err is not None:
         return rl_err
@@ -771,28 +833,29 @@ def api_verification_log_outcome():
 
     rows = []
     updated = False
-    if os.path.exists(PRIVATE_VERIFICATION_LOG_PATH):
-        with open(PRIVATE_VERIFICATION_LOG_PATH, "r", encoding="utf-8") as f:
-            for line in f:
-                s = line.strip()
-                if not s:
-                    continue
-                try:
-                    row = json.loads(s)
-                except Exception:
-                    continue
-                if str(row.get("log_id") or "") == log_id:
-                    row["actual_outcome"] = outcome_val
-                    row["outcome_recorded_at_iso"] = datetime.now(timezone.utc).isoformat()
-                    updated = True
-                rows.append(row)
+    with _VERIFICATION_LOG_LOCK:
+        if os.path.exists(PRIVATE_VERIFICATION_LOG_PATH):
+            with open(PRIVATE_VERIFICATION_LOG_PATH, "r", encoding="utf-8") as f:
+                for line in f:
+                    s = line.strip()
+                    if not s:
+                        continue
+                    try:
+                        row = json.loads(s)
+                    except Exception:
+                        continue
+                    if str(row.get("log_id") or "") == log_id:
+                        row["actual_outcome"] = outcome_val
+                        row["outcome_recorded_at_iso"] = datetime.now(timezone.utc).isoformat()
+                        updated = True
+                    rows.append(row)
 
-    if not updated:
-        return jsonify({"status": "error", "message": f"Log verifikasi {log_id} tidak ditemukan."}), 404
+        if not updated:
+            return jsonify({"status": "error", "message": f"Log verifikasi {log_id} tidak ditemukan."}), 404
 
-    with open(PRIVATE_VERIFICATION_LOG_PATH, "w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        with open(PRIVATE_VERIFICATION_LOG_PATH, "w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
     return jsonify({"status": "success", "log_id": log_id, "actual_outcome": outcome_val})
 
@@ -808,42 +871,43 @@ def api_verification_log_flush():
     rl_err = _check_rate_limit("flush_firebase", max_hits=6, window_sec=60)
     if rl_err is not None:
         return rl_err
-    if not os.path.exists(PRIVATE_VERIFICATION_LOG_PATH):
-        return jsonify({"status": "success", "flushed": 0, "pending": 0, "last_status": "no_logs"})
+    with _VERIFICATION_LOG_LOCK:
+        if not os.path.exists(PRIVATE_VERIFICATION_LOG_PATH):
+            return jsonify({"status": "success", "flushed": 0, "pending": 0, "last_status": "no_logs"})
 
-    rows = []
-    with open(PRIVATE_VERIFICATION_LOG_PATH, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
+        rows = []
+        with open(PRIVATE_VERIFICATION_LOG_PATH, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    continue
+
+        flushed = 0
+        pending = 0
+        last_status = "up_to_date"
+        updated_rows = []
+        for row in rows:
+            if row.get("firebase_synced"):
+                updated_rows.append(row)
                 continue
-            try:
-                rows.append(json.loads(line))
-            except Exception:
-                continue
+            payload = {k: v for k, v in row.items() if k not in ("firebase_synced", "firebase_node", "firebase_key")}
+            synced, st, key = _post_record_to_kostku_firebase(payload)
+            last_status = st
+            if synced:
+                flushed += 1
+                updated_rows.append({**row, "firebase_synced": True, "firebase_node": FIREBASE_RTDB_NODE, "firebase_key": key})
+            else:
+                pending += 1
+                updated_rows.append(row)
 
-    flushed = 0
-    pending = 0
-    last_status = "up_to_date"
-    updated_rows = []
-    for row in rows:
-        if row.get("firebase_synced"):
-            updated_rows.append(row)
-            continue
-        payload = {k: v for k, v in row.items() if k not in ("firebase_synced", "firebase_node", "firebase_key")}
-        synced, st, key = _post_record_to_kostku_firebase(payload)
-        last_status = st
-        if synced:
-            flushed += 1
-            updated_rows.append({**row, "firebase_synced": True, "firebase_node": FIREBASE_RTDB_NODE, "firebase_key": key})
-        else:
-            pending += 1
-            updated_rows.append(row)
-
-    if flushed > 0:
-        with open(PRIVATE_VERIFICATION_LOG_PATH, "w", encoding="utf-8") as f:
-            for r in updated_rows:
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        if flushed > 0:
+            with open(PRIVATE_VERIFICATION_LOG_PATH, "w", encoding="utf-8") as f:
+                for r in updated_rows:
+                    f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
     return jsonify(
         {
