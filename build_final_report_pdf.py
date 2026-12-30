@@ -410,7 +410,9 @@ def build_pdf() -> None:
         ["Gambar 2", "Alur Pelatihan 1 Juta Baris + Distilasi Tiny-GBDT & Anatomi Thinking Level-1/2/3"],
         ["Gambar 2b", "Visualisasi K-Means (k=4) Tanpa Label vs Overlay Label Payment_Status (PCA 2D)"],
         ["Gambar 2c", "Reliability Diagram 10-Bin (ECE = 0,0249) & Benchmark 8 Model (LightGBM/HGB vs Hierarchy ML)"],
-        ["Gambar 3 & 4", "Ablation 4 Tahap, Benchmark Model, Sensitivity & Parity + Korelasi 42 Fitur"],
+        ["Gambar 2d", "Bukti Empiris 200k Holdout: Hierarchical ML vs Single AI (Reduksi FP -57,6% s/d -79,6%)"],
+        ["Gambar 3 & 3b", "Ablation 4 Tahap, Benchmark Model, Confusion Matrix 2x2, ROC Curve & Learning Curve (2.4k->800k)"],
+        ["Gambar 4 & 5", "Top-15 Korelasi Pearson, Feature Importance Level-3, Sensitivity & Parity 7/7"],
         ["Tabel Audit", "Ringkasan UAS, 3-Tier SLA, K-Means, 42 Fitur, 17 Wilayah UMK, 8 Benchmark, 59 Test PASS"],
     ]
     story.append(_styled_table(fig_tbl_rows, [page_w * 0.26, page_w * 0.74], font_size=7.6))
@@ -552,6 +554,47 @@ def build_pdf() -> None:
     )
     story.append(Spacer(1, 4))
 
+    story.append(Paragraph("2.1b Analisis Mendalam: Mengapa Tidak Menggunakan Single AI (Model Tunggal)? — Bukti Data &amp; Riset Internasional", style_h3))
+    story.append(
+        Paragraph(
+            "Pada uji <i>holdout</i> 200.000 baris, model tunggal (<i>Single AI</i>) seperti <b>LightGBM</b> (AUC 0,9517) dan <b>HistGradientBoosting</b> (AUC 0,9518) memang mencatat ROC-AUC sedikit lebih tinggi (+0,0028), tetapi menghasilkan <b>9.555 hingga 19.843 False Positive (salah tuduh nunggak)</b> — lebih dari <b>2,36x hingga 4,90x lipat</b> dibanding <b>Hierarchical XGBoost -&gt; Meta-RF (4.048 FP · Precision 93,64%)</b>. Lima alasan berbasis data dan riset <i>peer-reviewed</i> internasional melandasi penolakan arsitektur <i>Single AI</i>:",
+            style_body,
+        )
+    )
+    why_not_single_rows = [
+        ["Model Evaluasi (200k Holdout)", "Precision", "False Positive (FP)", "Kenaikan FP vs Hierarchy", "ROC-AUC", "Kelemahan Utama Jika Dipakai Single AI"],
+        ["Hierarchical XGBoost -> RF (Utama)", "93,64%", "4.048", "Baseline (Terbaik)", "0,9489", "Dekomposisi Env 20% + Fin 80% + Platt menjaga FP minimum"],
+        ["XGBoost Single-Stage", "87,42%", "9.555", "+136,0% (2,36x)", "0,9443", "Fitur dunning mendominasi split awal; sinyal IoT/makro tenggelam"],
+        ["HistGradientBoosting (Scikit-learn)", "87,73%", "9.564", "+136,3% (2,36x)", "0,9518", "Menghasilkan +5.516 alarm palsu ekstra tanpa arbitrer Level-3"],
+        ["LightGBM Single-Stage (Ke et al., 2017)", "87,69%", "9.608", "+137,4% (2,37x)", "0,9517", "Leaf-wise split agresif pada threshold 0,50 menaikkan false alarm"],
+        ["Flat Random Forest (Breiman, 2001)", "79,48%", "17.762", "+338,8% (4,39x)", "0,9223", "Probabilitas mentah kurang terkalibrasi & varian tinggi di batas"],
+        ["Decision Tree (CART)", "77,65%", "19.084", "+371,4% (4,71x)", "0,9038", "Underfit interaksi non-linear makro-keuangan & batas kaku"],
+        ["Logistic Regression (Balanced)", "77,33%", "19.843", "+390,2% (4,90x)", "0,9096", "Linearitas gagal menangkap efek ambang defisit kas & dunning"],
+    ]
+    story.append(_styled_table(why_not_single_rows, [page_w * 0.25, page_w * 0.09, page_w * 0.11, page_w * 0.14, page_w * 0.09, page_w * 0.32], align_right_cols=(1, 2, 3, 4), font_size=6.6))
+    story.append(Spacer(1, 3))
+    story.append(
+        Paragraph(
+            "<b>Dukungan Literatur Internasional:</b> "
+            "(1) <i>Lessmann et al. (2015, European Journal of Operational Research, 247(1), 124–136)</i> dalam benchmark 41 klasifier credit scoring membuktikan bahwa arsitektur <i>heterogeneous ensemble</i> mengungguli klasifier tunggal secara konsisten; "
+            "(2) <i>Berg et al. (2020, The Review of Financial Studies, 33(7), 2845–2897)</i> menunjukkan sinyal non-finansial (<i>digital footprints</i>) sangat bernilai saat histori kredit minim — jika digabung dalam <i>Single AI</i> datar, sinyal ini tertimbun oleh fitur keterlambatan (DPD), sehingga harus dipisahkan ke pakar Level-1 tersendiri (<i>XGBoost Env</i> 20% + <i>Cold-Start Router</i>); "
+            "(3) <i>Grinsztajn et al. (2022, NeurIPS 35, 507–520)</i> membuktikan model pohon mengungguli <i>Single Deep Learning / Neural Network</i> pada data tabular heterogen; "
+            "(4) <i>Guo et al. (2017, ICML, 1321–1330)</i> menegaskan model tunggal modern cenderung <i>overconfident</i> sehingga wajib dikalibrasi (Platt Sigmoid + audit 10-bin ECE = 0,0249); dan "
+            "(5) <i>Elkan (2001, IJCAI, 973–978)</i> menunjukkan biaya kesalahan asimetris: menuduh penghuni baik sebagai penunggak (FP) merusak retensi bisnis kost, sehingga presisi tinggi (93,64%) jauh lebih krusial dibanding mengejar +0,28% AUC.",
+            style_body,
+        )
+    )
+    single_chart_path = CHARTS_DIR / "single_vs_hierarchical_tradeoff_chart.png"
+    if single_chart_path.exists():
+        story.append(
+            KeepTogether(
+                [
+                    _fit_image(single_chart_path, page_w),
+                    Paragraph("Gambar 2d. Bukti empiris 200k holdout: reduksi False Positive (-57,6% s/d -79,6%) dan frontier Precision vs ROC-AUC antara Hierarchical ML dan Single AI.", style_caption),
+                ]
+            )
+        )
+    story.append(Spacer(1, 4))
     km = art.get("kmeans_clusters") or {}
     if km and km.get("clusters"):
         story.append(Paragraph("2.2 Data Understanding: Visualisasi K-Means Clustering (Tanpa Label vs Berlabel)", style_h3))
@@ -605,6 +648,26 @@ def build_pdf() -> None:
                 )
             )
             story.append(Spacer(1, 4))
+        cal_bin_rows = [["Bin Probabilitas", "Jumlah Sampel", "Mean Predicted (%)", "Aktual Default (%)", "|Gap| (%)"]]
+        for b in cal["bins"]:
+            mp_pct = b["mean_predicted_prob"] * 100.0
+            er_pct = b["empirical_default_rate"] * 100.0
+            cal_bin_rows.append([
+                b["bin_label"],
+                f"{b['count']:,}",
+                f"{mp_pct:.2f}%",
+                f"{er_pct:.2f}%",
+                f"{abs(mp_pct - er_pct):.2f}%",
+            ])
+        story.append(
+            KeepTogether(
+                [
+                    Paragraph("Tabel 2.3b Rincian 10-Bin Reliability Calibration Audit (Holdout N = 200.000)", style_h3),
+                    _styled_table(cal_bin_rows, [page_w * 0.22, page_w * 0.20, page_w * 0.20, page_w * 0.20, page_w * 0.18], align_right_cols=(1, 2, 3, 4), font_size=7.0),
+                ]
+            )
+        )
+        story.append(Spacer(1, 4))
 
     story.append(Paragraph("2.4 Spesifikasi Hyperparameter &amp; Reproduksibilitas (Seed = 42)", style_h3))
     hp_rows = [
@@ -891,6 +954,16 @@ def build_pdf() -> None:
             ]
         )
     )
+    crl_chart_path = CHARTS_DIR / "confusion_roc_learning_chart.png"
+    if crl_chart_path.exists():
+        story.append(
+            KeepTogether(
+                [
+                    _fit_image(crl_chart_path, page_w),
+                    Paragraph("Gambar 3b. Confusion Matrix 2x2 Holdout 200k (kiri), Kurva ROC (tengah), dan Learning Curve 2.400 -> 800.000 baris (kanan).", style_caption),
+                ]
+            )
+        )
 
     # BAB V: AUDIT KORELASI 1M & FEATURE IMPORTANCE
     story.append(PageBreak())

@@ -519,8 +519,178 @@ def build_reliability_calibration_chart() -> None:
     _save_both(fig, "reliability_calibration_chart.png")
 
 
+def build_single_vs_hierarchical_chart() -> None:
+    """Generate False Positives reduction & Precision vs ROC-AUC frontier (Single AI vs Hierarchical ML)."""
+    import json
+    from matplotlib.gridspec import GridSpec
+
+    base_dir = Path(__file__).resolve().parent
+    art_path = base_dir / "model_artifacts.json"
+    if not art_path.exists():
+        return
+    with open(art_path, "r", encoding="utf-8") as f:
+        art = json.load(f)
+
+    bms = [b for b in (art.get("benchmarks") or []) if not b.get("is_cold_start_fallback")]
+    if not bms:
+        return
+
+    fig = plt.figure(figsize=(12.4, 5.2), dpi=180)
+    gs = GridSpec(1, 2, width_ratios=[1.15, 1.05], wspace=0.28, left=0.17, right=0.97, top=0.82, bottom=0.14)
+
+    # Panel 1: False Positives (Salah Tuduh) across 7 full-feature models
+    ax1 = fig.add_subplot(gs[0, 0])
+    bms_sorted = sorted(bms, key=lambda x: x["fp"])
+    labels = [
+        b["name"]
+        .replace(" (Utama · 36 Fitur DB)", "\n(Utama)")
+        .replace(" (Scikit-learn)", "")
+        .replace(" (Proposal Awal)", "")
+        for b in bms_sorted
+    ]
+    fps = [b["fp"] for b in bms_sorted]
+    colors = ["#10B981" if b.get("is_primary") else "#94A3B8" if b["fp"] < 10000 else "#DC2626" for b in bms_sorted]
+    y_pos = np.arange(len(labels))
+    bars = ax1.barh(y_pos, fps, color=colors, height=0.58)
+    for bar, v in zip(bars, fps):
+        ax1.text(v + 350, bar.get_y() + bar.get_height() / 2, f"{v:,}", va="center", ha="left", fontsize=7.8, fontweight="bold")
+    ax1.set_yticks(y_pos)
+    ax1.set_yticklabels(labels, fontsize=7.8)
+    ax1.invert_yaxis()
+    ax1.set_xlim(0, max(fps) * 1.18)
+    ax1.set_xlabel("Jumlah False Positive (Kasus Salah Blokir dari 200k Holdout)")
+    ax1.set_title("1. Reduksi Alarm Palsu (False Positive)\nHierarchy ML -57,6% s/d -79,6% vs Single AI", fontsize=9.8, fontweight="bold")
+    ax1.grid(axis="x", linestyle="--", alpha=0.5)
+
+    # Panel 2: Precision (%) vs ROC-AUC (%) frontier
+    ax2 = fig.add_subplot(gs[0, 1])
+    for b in bms:
+        x = b["roc_auc"] * 100.0
+        y = b["precision"] * 100.0
+        is_p = bool(b.get("is_primary"))
+        short = (
+            b["name"]
+            .replace("Hierarchical XGBoost -> RF (Utama · 36 Fitur DB)", "Hierarchy ML (Utama)")
+            .replace(" (Scikit-learn)", "")
+            .replace(" (Proposal Awal)", "")
+            .replace(" (Balanced)", "")
+            .replace(" Single-Stage", " Single")
+        )
+        ax2.scatter(
+            [x],
+            [y],
+            s=140 if is_p else 70,
+            color="#10B981" if is_p else "#2563EB" if x > 94 else "#DC2626",
+            edgecolors="#0F172A" if is_p else "white",
+            linewidths=1.4 if is_p else 0.7,
+            zorder=5 if is_p else 3,
+        )
+        dx, dy = (-2.6, -1.4) if is_p else (0.15, 0.45)
+        if "LightGBM" in short:
+            dx, dy = (-0.8, -1.55)
+        elif "HistGradient" in short:
+            dx, dy = (-1.9, 1.15)
+        elif "XGBoost Single" in short:
+            dx, dy = (-2.4, -1.1)
+        elif "CART" in short:
+            dx, dy = (0.25, -1.45)
+        elif "Logistic" in short:
+            dx, dy = (-0.25, 1.25)
+        ax2.annotate(
+            f"{short}\n({x:.2f}%, {y:.2f}%)",
+            (x, y),
+            xytext=(x + dx, y + dy),
+            fontsize=6.8,
+            fontweight="bold" if is_p else "normal",
+            arrowprops={"arrowstyle": "-", "color": "#94A3B8", "lw": 0.7} if not is_p else None,
+        )
+    ax2.set_xlim(89.5, 96.8)
+    ax2.set_ylim(75.5, 95.8)
+    ax2.set_xlabel("ROC-AUC (%)")
+    ax2.set_ylabel("Precision (%)")
+    ax2.set_title("2. Frontier Precision vs ROC-AUC\nMengapa Tidak Pakai Single AI?", fontsize=9.8, fontweight="bold")
+    ax2.grid(True, linestyle="--", alpha=0.5)
+
+    fig.suptitle("Bukti Empiris 200k Holdout: Hierarchical ML vs Single AI (Model Tunggal)", fontsize=12.2, fontweight="bold", y=0.96)
+    _save_both(fig, "single_vs_hierarchical_tradeoff_chart.png")
+
+
+def build_confusion_roc_learning_chart() -> None:
+    """Generate 3-panel Confusion Matrix 2x2, ROC Curve, and Log-Scale Learning Curve."""
+    import json
+    from matplotlib.gridspec import GridSpec
+
+    base_dir = Path(__file__).resolve().parent
+    art_path = base_dir / "model_artifacts.json"
+    if not art_path.exists():
+        return
+    with open(art_path, "r", encoding="utf-8") as f:
+        art = json.load(f)
+
+    pm_m = (art.get("primary_model") or {}).get("metrics") or {}
+    roc = art.get("roc_curve") or []
+    lc = art.get("learning_curve") or []
+    if not pm_m or not roc or not lc:
+        return
+
+    fig = plt.figure(figsize=(13.0, 4.7), dpi=180)
+    gs = GridSpec(1, 3, width_ratios=[0.95, 1.0, 1.15], wspace=0.28, left=0.06, right=0.97, top=0.82, bottom=0.16)
+
+    # Panel 1: Confusion Matrix 2x2
+    ax1 = fig.add_subplot(gs[0, 0])
+    cm = np.array([[pm_m["tn"], pm_m["fp"]], [pm_m["fn"], pm_m["tp"]]], dtype=float)
+    ax1.imshow(cm, cmap="Blues", aspect="auto")
+    ax1.set_xticks([0, 1])
+    ax1.set_yticks([0, 1])
+    ax1.set_xticklabels(["Pred: Aman (0)", "Pred: Nunggak (1)"], fontsize=7.8)
+    ax1.set_yticklabels(["Aktual: Aman (0)", "Aktual: Nunggak (1)"], fontsize=7.8)
+    lbls = [["TN", "FP"], ["FN", "TP"]]
+    max_cm = cm.max()
+    for i in range(2):
+        for j in range(2):
+            val = int(cm[i, j])
+            txt_col = "white" if cm[i, j] > max_cm * 0.52 else "#0F172A"
+            ax1.text(j, i, f"{lbls[i][j]}\n{val:,}", ha="center", va="center", color=txt_col, fontsize=9.2, fontweight="bold")
+    ax1.set_title(f"1. Confusion Matrix (N=200k)\nPrecision {pm_m['precision']*100:.2f}% · Acc {pm_m['accuracy']*100:.2f}%", fontsize=9.5, fontweight="bold")
+
+    # Panel 2: ROC Curve
+    ax2 = fig.add_subplot(gs[0, 1])
+    fprs = [p["fpr"] for p in roc]
+    tprs = [p["tpr"] for p in roc]
+    ax2.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8", linewidth=1.1, label="Random (0.50)")
+    ax2.plot(fprs, tprs, color="#0B2545", linewidth=2.2, label=f"Hierarchy ML (AUC={pm_m['roc_auc']:.4f})")
+    ax2.fill_between(fprs, tprs, alpha=0.10, color="#2563EB")
+    ax2.set_xlabel("False Positive Rate (FPR)")
+    ax2.set_ylabel("True Positive Rate (TPR)")
+    ax2.set_title(f"2. Kurva ROC Holdout\nROC-AUC = {pm_m['roc_auc']:.4f} · PR-AUC = {pm_m['pr_auc']:.4f}", fontsize=9.5, fontweight="bold")
+    ax2.grid(True, linestyle="--", alpha=0.5)
+    ax2.legend(loc="lower right", fontsize=7.5)
+
+    # Panel 3: Learning Curve (2.4k -> 800k)
+    ax3 = fig.add_subplot(gs[0, 2])
+    rows = [x["train_rows"] for x in lc]
+    rocs = [x["roc_auc"] * 100.0 for x in lc]
+    prs = [x["pr_auc"] * 100.0 for x in lc]
+    t3p = [x["tier3_precision"] * 100.0 for x in lc]
+    ax3.plot(rows, rocs, marker="o", color="#2563EB", linewidth=2.0, label="ROC-AUC (%)")
+    ax3.plot(rows, prs, marker="s", color="#0EA5E9", linewidth=1.8, label="PR-AUC (%)")
+    ax3.plot(rows, t3p, marker="^", color="#10B981", linewidth=1.8, label="Tier-3 Precision (%)")
+    ax3.set_xscale("log")
+    ax3.set_ylim(91.5, 96.5)
+    ax3.set_xlabel("Ukuran Data Latih (Skala Log)")
+    ax3.set_ylabel("Skor Evaluasi Holdout (%)")
+    ax3.set_title("3. Learning Curve (2.400 -> 800.000 Baris)\nStabilitas Konvergensi & Anti-Overfitting", fontsize=9.5, fontweight="bold")
+    ax3.grid(True, which="both", linestyle="--", alpha=0.45)
+    ax3.legend(loc="lower right", fontsize=7.2)
+
+    fig.suptitle("Evaluasi Lengkap Holdout 200.000 Baris: Confusion Matrix, ROC Curve & Learning Curve", fontsize=12.0, fontweight="bold", y=0.96)
+    _save_both(fig, "confusion_roc_learning_chart.png")
+
+
 if __name__ == "__main__":
     build_architecture_flowchart()
     build_training_and_thinking_chart()
     build_kmeans_cluster_chart()
     build_reliability_calibration_chart()
+    build_single_vs_hierarchical_chart()
+    build_confusion_roc_learning_chart()

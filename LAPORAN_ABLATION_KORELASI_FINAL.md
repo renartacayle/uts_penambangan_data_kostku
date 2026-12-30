@@ -21,6 +21,10 @@ Dokumen ini merangkum metrik terverifikasi setelah full retraining pada **1.000.
 
 ![Audit Kalibrasi Probabilitas 10-Bin & Benchmark 8 Model](./report_charts/reliability_calibration_chart.png)
 
+![Perbandingan False Positive & Frontier Precision vs ROC-AUC: Hierarchical ML vs Single AI](./report_charts/single_vs_hierarchical_tradeoff_chart.png)
+
+![Confusion Matrix 2x2, ROC Curve & Learning Curve 200k Holdout](./report_charts/confusion_roc_learning_chart.png)
+
 ## 2. Ablation Study, Benchmark 8 Model & Kalibrasi ECE
 
 ![Ablation dan Benchmark Model KostKu](./report_charts/ablation_and_benchmarks.png)
@@ -48,6 +52,24 @@ Dokumen ini merangkum metrik terverifikasi setelah full retraining pada **1.000.
 | **Fallback Macro & Affordability Only (Cold-Start)** | `0.62` | `0.8453` | `0.5576` | `0.6719` | `0.8269` | `0.8181` | `0.1569` |
 
 > **Audit Kalibrasi 10-Bin (`calibration_audit`):** `ECE = 0.0249`, `MCE = 0.1039`, `Brier Score = 0.0882`. Kalibrasi per zona 3-Tier SLA: Tier 1 Aman (`9.14%` pred vs `10.13%` aktual), Tier 2 Waspada (`59.80%` vs `55.16%`), Tier 3 Kritis (`94.17%` vs `93.64%`).
+
+| Bin Probabilitas | Jumlah Sampel | Mean Predicted (%) | Aktual Default (%) | `|Gap|` (%) |
+| --- | ---: | ---: | ---: | ---: |
+| `0-10%` | `87.878` | `5.23%` | `4.37%` | `0.86%` |
+| `10-20%` | `13.811` | `14.29%` | `21.67%` | `7.38%` |
+| `20-30%` | `10.725` | `23.96%` | `31.00%` | `7.04%` |
+| `30-40%` | `5.492` | `35.02%` | `38.00%` | `2.98%` |
+| `40-50%` | `4.598` | `44.51%` | `44.56%` | `0.05%` |
+| `50-60%` | `4.092` | `54.91%` | `52.57%` | `2.34%` |
+| `60-70%` | `4.152` | `64.98%` | `58.69%` | `6.29%` |
+| `70-80%` | `5.319` | `75.25%` | `64.86%` | `10.39%` |
+| `80-90%` | `9.194` | `85.63%` | `76.22%` | `9.41%` |
+| `90-100%` | `54.739` | `95.53%` | `96.44%` | `0.91%` |
+
+### Mengapa Tidak Menggunakan Single AI (Model Tunggal)? — Bukti Data & Riset Internasional
+
+- **Reduksi False Positive `-57,6%` s/d `-79,6%`:** Pada holdout `200.000` baris, `Hierarchical XGBoost -> RF` hanya menghasilkan **`4.048` False Positive** (`Precision = 93,64%`), sedangkan model tunggal menghasilkan `9.555` (`XGBoost Single`), `9.564` (`HistGradientBoosting`), `9.608` (`LightGBM`), `17.762` (`Flat RF`), `19.084` (`CART`), hingga `19.843` (`Logistic Regression`).
+- **Dukungan Riset Internasional:** *Lessmann et al. (2015, EJOR)* membuktikan keunggulan *heterogeneous ensemble* atas model tunggal; *Berg et al. (2020, Review of Financial Studies)* mendasari pemisahan sinyal perilaku non-finansial (`XGBoost Env` 20% + *Cold-Start*) agar tidak tenggelam oleh fitur dunning; *Grinsztajn et al. (2022, NeurIPS)* memvalidasi keunggulan *tree models* atas Deep Learning pada data tabular; *Guo et al. (2017, ICML)* mendasari audit kalibrasi ECE (`0.0249`); dan *Elkan (2001, IJCAI)* memvalidasi minimalisasi biaya asimetris salah tuduh.
 
 ## 3. Klasterisasi K-Means (`k=4`) & Audit Korelasi Fitur
 
