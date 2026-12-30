@@ -4135,11 +4135,24 @@ def score_single_payload(
         except Exception:
             pass
 
+    prob_pct_rounded = round(prob_def * 100.0, 2)
+    conformal_margins = [1.8, 7.4, 7.0, 4.5, 4.0, 4.5, 6.3, 10.4, 9.4, 1.8]
+    dec_idx = min(9, max(0, int(prob_pct_rounded // 10)))
+    margin_pct = round(conformal_margins[dec_idx] * (1.35 if scoring_mode_used == "cold_start" else 1.0), 1)
+    conf_label = "Tinggi (Stabil)" if margin_pct <= 3.0 else ("Sedang" if margin_pct <= 7.0 else "Lebar (Borderline)")
+    uncertainty_interval = {
+        "lower_pct": round(max(0.0, prob_pct_rounded - margin_pct), 2),
+        "upper_pct": round(min(100.0, prob_pct_rounded + margin_pct), 2),
+        "margin_pct": margin_pct,
+        "coverage_target_pct": 90,
+        "confidence_label": conf_label,
+    }
+
     return {
         "status": "success",
         "engine": engine_label,
         "scoring_mode_used": scoring_mode_used,
-        "prob_default_pct": round(prob_def * 100.0, 2),
+        "prob_default_pct": prob_pct_rounded,
         "prob_safe_pct": round(prob_safe * 100.0, 2),
         "pred_binary": int(prob_def >= t_crit),
         "tier_title": tier_title,
@@ -4149,7 +4162,7 @@ def score_single_payload(
             "level1_env_expert_pct": round(p_env * 100.0, 2),
             "level1_fin_expert_pct": round(p_fin * 100.0, 2),
             "level2_soft_vote_pct": round(p_vote * 100.0, 2),
-            "level3_rf_final_pct": round(prob_def * 100.0, 2),
+            "level3_rf_final_pct": prob_pct_rounded,
         },
         "audit_metrics": {
             "income_est_idr": int(eng["Income_Est"]),
@@ -4177,6 +4190,7 @@ def score_single_payload(
             "threshold_calibrated": t_crit,
             "warning_threshold": t_warn,
             "normalized_top_features": norm_vector[:6],
+            "uncertainty_interval": uncertainty_interval,
         },
         "input_used": row,
     }

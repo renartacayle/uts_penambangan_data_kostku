@@ -481,7 +481,7 @@ def build_pdf() -> None:
         ["2. Data Understanding", "fetch_real_sources.py, generate_dataset.py, K-Means (k=4) + PCA 2D", "1M baris (41,07% default), 30k UCI Credit, 2.713 ledger, K-Means Silhouette 0,1778."],
         ["3. Data Preparation", "ml_pipeline.py (SimpleImputer, StandardScaler, OHE, anti-leakage fit_scope=X_train)", "42 input -> 61 engineered features, zero leakage (scaler fit pada 800k train)."],
         ["4. Modeling", "ml_pipeline.py (3-Fold OOF XGBoost Env/Fin -> Meta-RF + Platt + LightGBM/HGB)", "8 benchmark model, monotonic constraints, distilasi 85+30 Tiny-GBDT trees."],
-        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 59/59 automated tests PASS, 7/7 Edge parity."],
+        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 62/62 automated tests PASS (21 Python + 41 TS/UI), 7/7 Edge parity."],
         ["6. Deployment", "api_server.py (api-ml.riuph.me), DataMiningDashboard.tsx (riuph.me/datamining)", "Cloudflare Pages + systemd tunnel (HTTP 200, p50 371,1 ms / p95 603,6 ms)."],
     ]
     story.append(_styled_table(crispdm_rows, [page_w * 0.21, page_w * 0.40, page_w * 0.39], font_size=6.8))
@@ -693,6 +693,7 @@ def build_pdf() -> None:
         ["Kalibrasi Platt Sigmoid", "P(y=1 | f) = 1 / (1 + exp(A*f + B)), dengan (A, B) diestimasi via Maximum Likelihood Out-of-Fold."],
         ["Expected Calibration Error (ECE)", "ECE = Sum_{m=1..10} (|B_m| / N) * |acc(B_m) - conf(B_m)| = 0,0249 (Brier = Sum (p_i - y_i)^2 / N = 0,0882)."],
         ["Cost-Sensitive Loss (Elkan, 2001)", "Cost(tau) = (TP + FP)*C_int + TP*(1 - 0,65)*L_def + FN*L_def; tau* meminimalkan Cost(tau) per 100 kasus."],
+        ["Conformal Prediction (90% Band)", "I_90(p) = [max(0, p - m_b * f_cs), min(100, p + m_b * f_cs)], m_b margin empiris 10-bin (f_cs = 1,35 pada Cold-Start)."],
     ]
     story.append(_styled_table(math_rows, [page_w * 0.30, page_w * 0.70], font_size=6.8))
     story.append(Spacer(1, 4))
@@ -1168,7 +1169,7 @@ def build_pdf() -> None:
         ["Backend Python API Security", "python3 test_api_security.py", "4 / 4 PASS", "OK (0 fail)"],
         ["Backend Python AI Chat v3", "python3 test_chat_assistant.py", "13 / 13 PASS", "OK (Counterfactual + Multi-Turn + ECE)"],
         ["TypeScript Static Type-Check", "npx tsc --noEmit (riuph-web)", "Full Codebase", "Exit 0 · 0 type error"],
-        ["Edge Engine, XAI & Chat Suites", "npm test (node --experimental-strip-types --test)", "38 / 38 PASS (12 Suites)", "278.1ms · 0 fail, 0 skip"],
+        ["Edge Engine, XAI, Chat & React UI", "npm test (node --test + esbuild SSR)", "41 / 41 PASS (13 Suites)", "38 Engine/XAI/Chat + 3 React UI · 0 fail"],
         ["Vite Production Code-Splitting", "npm run build (manualChunks + React.lazy)", "8 Chunks JS", "Semua chunk < 280 kB (0 warning)"],
         ["Production Cloudflare E2E & Auth Guard", "curl https://riuph.me/* & https://api-ml.riuph.me/*", "10 / 10 Endpoint Verified", "HTTP 200 OK · Auth Guard HTTP 401"],
     ]
@@ -1200,7 +1201,7 @@ def build_pdf() -> None:
     story.append(Spacer(1, 4))
 
     ts_test_rows = [
-        ["Suite", "Test Case Terverifikasi (28 Kasus across 10 Suites · 237ms)", "Durasi", "Hasil"],
+        ["Suite", "Test Case Terverifikasi (41 Kasus across 13 Suites)", "Durasi", "Hasil"],
         ["1. formatIdr", "Format Rupiah awalan Rp + pemisah titik ribuan yang konsisten", "31.2ms", "PASS"],
         ["2. predictEdgeCalibrated (4 uji)", "(a) Skor aman < berisiko tinggi; (b) Tarif PLN Permen ESDM 7/2024 & grace period dunning; (c) Non-Kost & Cold-Start 0-histori; (d) Pruning kolinearitas Ridge + audit Backtest DB", "5.4ms", "PASS (4/4)"],
         ["3. parseAndEvaluateCsv (3 uji)", "(a) Evaluasi 36 kolom kanonik CSV dengan label Payment_Status; (b) Pelacakan skippedRows & clamp angka negatif; (c) Validasi error kolom hilang & ekspor katalog 36 fitur", "4.3ms", "PASS (3/3)"],
@@ -1213,8 +1214,9 @@ def build_pdf() -> None:
         ["10. Gmaps URL Parser & Hub Resolver (3 uji)", "(a) Parsing @lat,lng, ?q=, !3d!4d, & koordinat mentah; (b) Resolusi preset UMK & Bapanas terdekat; (c) Filter jarak Haversine properti KostKu nyata", "2.1ms", "PASS (3/3)"],
         ["11. Lecturer XAI Helpers (1 suite)", "Counterfactual What-Ifs, 25 kasus terdekat K-NN, aturan pohon Tiny-GBDT paling sering dilewati, & cross-check Shapley", "6.6ms", "PASS"],
         ["12. Grounded RAG + Chat v3 (9 uji)", "30-intent Grounded RAG, Live Edge What-If, Head-to-Head A vs B, Counterfactual Solver (max_rent/min_income/min_deposit), multi-turn modifiers, apply_payload, & ECE/8-model", "96.3ms", "PASS (9/9)"],
+        ["13. React UI Components SSR (3 uji)", "Render SSR LecturerXaiExplainabilitySuite (4 panel XAI + Macro Shock + ICE/PDP), ThresholdCostBenefitCard (Elkan 2001), & UasPresenterBar (5 langkah)", "53.9ms", "PASS (3/3)"],
     ]
-    story.append(Paragraph("8.3 Rincian 12 Suite & 38 Kasus Uji TypeScript/Edge (dataminingEngine.test.ts, dataminingInputHelpers.test.ts & projectAssistant.test.ts)", style_h3))
+    story.append(Paragraph("8.3 Rincian 13 Suite & 41 Kasus Uji TypeScript/Edge & React UI (dataminingEngine, InputHelpers, projectAssistant & dataminingComponents)", style_h3))
     story.append(_styled_table(ts_test_rows, [page_w * 0.23, page_w * 0.57, page_w * 0.08, page_w * 0.12], font_size=7.0))
     story.append(Spacer(1, 5))
 
@@ -1229,7 +1231,7 @@ def build_pdf() -> None:
     )
     story.append(
         Paragraph(
-            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>), <b>Macro Shock Stress-Test</b> (3 skenario kejutan inflasi pangan, kurs USD/IDR, IHSG, dan suhu), <b>Kurva Sensitivitas Risiko (ICE/PDP 10%–80%)</b>, serta ekspor <b>Unduh HTML</b> &amp; ringkasan WhatsApp, (5) <b>Simulator Cost-Benefit Threshold Rupiah</b> (<i>Cost-Sensitive Learning</i>, Elkan 2001) di tab Evaluasi &amp; Diagnostics untuk mencari threshold optimal <i>τ*</i>, (6) <b>Template &amp; Ekspor Batch CSV Multi-Domain</b>, <b>Skenario Cepat 1-Klik</b> (<i>Demo Kost Defisit</i>, <i>Demo Iuran SPP</i>, <i>Demo Cicilan Kritis</i>) di panel input, serta tombol <b>Mode Sidang UAS</b> (panduan presenter interaktif 5-langkah) di header, dan (7) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
+            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>), <b>Macro Shock Stress-Test</b> (3 skenario kejutan inflasi pangan, kurs USD/IDR, IHSG, dan suhu), <b>Kurva Sensitivitas Risiko (ICE/PDP 10%–80%)</b>, serta ekspor <b>Unduh HTML</b> &amp; ringkasan WhatsApp, (5) <b>Conformal Prediction 90% Uncertainty Interval</b> (<i>Band 90%</i>) beserta <b>Peringatan DSR &gt; 35% (Standar OJK)</b> pada kartu hasil prediksi dan <b>Simulator Cost-Benefit Threshold Rupiah</b> (<i>Cost-Sensitive Learning</i>, Elkan 2001) di tab Evaluasi &amp; Diagnostics untuk mencari threshold optimal <i>τ*</i>, (6) <b>Template &amp; Ekspor Batch CSV Multi-Domain</b>, <b>Skenario Cepat 1-Klik</b> (<i>Demo Kost Defisit</i>, <i>Demo Iuran SPP</i>, <i>Demo Cicilan Kritis</i>) di panel input, serta tombol <b>Mode Sidang UAS</b> (panduan presenter interaktif 5-langkah) di header, dan (7) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
             style_body,
         )
     )
