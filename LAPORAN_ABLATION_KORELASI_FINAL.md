@@ -112,6 +112,18 @@ Dokumen ini merangkum metrik terverifikasi setelah full retraining pada **1.000.
 | `MITR•••919` | `demo_db.json (Mitra Network)` | `0` (Lancar) | **`4,20%`** (Tier-1 Hijau) | `23,72%` | `0` hari | `0` |
 | `MITR•••920` | `demo_db.json (Mitra Network)` | `0` (Lancar) | **`4,17%`** (Tier-1 Hijau) | `20,28%` | `0` hari | `0` |
 
+### Komparasi Data & Performa Empiris Lintas-Studi (KostKu vs Riset Internasional)
+
+![Komparasi ROC-AUC & Skala Dataset Lintas-Studi](./report_charts/cross_study_literature_chart.png)
+
+| Studi / Peneliti | Domain & Ukuran Data (`N`) | Algoritma & Fokus | ROC-AUC Terpublikasi | Perbandingan dengan KostKu UAS |
+| --- | --- | --- | :---: | --- |
+| **Berg et al. (2020, RFS)** | E-Commerce Jerman (`N > 250.000` riil) | Bureau vs Digital Footprint vs Gabungan | `0.683` / `0.696` / `0.736` | Dasar sinyal non-finansial & mode Cold-Start KostKu (`AUC = 0.8269`). |
+| **Yeh & Lien (2009, ESWA)** | UCI Credit Card Default (`N = 30.000` riil) | 6 Model + Uji Langsung KostKu | `0.7781` (KostKu on UCI) | Jangkar empiris manusia riil bagi perilaku dunning & rasio tagihan. |
+| **Bussmann et al. (2021, Comp. Econ.)** | Kredit UMKM Eropa (`N = 15.045` SME riil) | Logistic Regression vs XGBoost + SHAP | `0.810` -> `0.930` | Sejalan dengan Hierarchy XGBoost-RF (`0.9489`) + Shapley cross-check. |
+| **Lessmann et al. (2015, EJOR)** | 8 Dataset Kredit (`41` Klasifier) | Single vs Heterogeneous Ensemble | Ensemble Unggul | Mengonfirmasi keunggulan stacking bertingkat atas single classifier. |
+| **KostKu UAS (2026)** | `1.000.000` Baris (Empirical-Anchored) | Hierarchical XGBoost->RF + Platt | **`0.9489`** (`P = 93.64%`) | Reduksi False Positive `-57,6%` s/d `-79,6%` dibanding Single AI. |
+
 ### Pengujian Otomatis (`59/59 PASS`), Latensi Live & Dukungan Riset Internasional
 
 - **Python Backend (`21/21 PASS`):** `test_api_security.py` (`4/4`), `test_chat_assistant.py` (`13/13`), `test_maps_and_regions.py` (`4/4`).

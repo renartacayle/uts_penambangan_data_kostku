@@ -687,6 +687,65 @@ def build_confusion_roc_learning_chart() -> None:
     _save_both(fig, "confusion_roc_learning_chart.png")
 
 
+def build_cross_study_literature_chart() -> None:
+    """Compare KostKu UAS metrics & dataset scale against verified international peer-reviewed studies."""
+    from matplotlib.gridspec import GridSpec
+
+    fig = plt.figure(figsize=(13.2, 5.2), dpi=180)
+    gs = GridSpec(1, 2, width_ratios=[1.28, 1.0], wspace=0.30, left=0.26, right=0.97, top=0.82, bottom=0.15)
+
+    # Panel 1: Published ROC-AUC (%) Cross-Study Comparison
+    ax1 = fig.add_subplot(gs[0, 0])
+    studies = [
+        ("Berg et al. (2020) · Bureau Only (N>250k)", 68.30, "#94A3B8"),
+        ("Berg et al. (2020) · Digital Footprint (Cold)", 69.60, "#64748B"),
+        ("Berg et al. (2020) · Bureau + Footprint", 73.60, "#475569"),
+        ("KostKu Pipeline on UCI 30k Real (Yeh 2009)", 77.81, "#0EA5E9"),
+        ("Bussmann et al. (2021) · LogReg (15k SME)", 81.00, "#F59E0B"),
+        ("KostKu Cold-Start Fallback (0 DB KostKu)", 82.69, "#2563EB"),
+        ("Bussmann et al. (2021) · XGBoost+SHAP", 93.00, "#D97706"),
+        ("KostKu Hierarchy ML (Full 42 Fitur, 200k)", 94.89, "#10B981"),
+    ]
+    y_pos = np.arange(len(studies))
+    vals = [s[1] for s in studies]
+    cols = [s[2] for s in studies]
+    bars = ax1.barh(y_pos, vals, color=cols, height=0.60)
+    for bar, v in zip(bars, vals):
+        ax1.text(v + 0.6, bar.get_y() + bar.get_height() / 2, f"{v:.2f}%", va="center", ha="left", fontsize=7.6, fontweight="bold")
+    ax1.set_yticks(y_pos)
+    ax1.set_yticklabels([s[0] for s in studies], fontsize=7.5)
+    ax1.invert_yaxis()
+    ax1.set_xlim(55, 102)
+    ax1.set_xlabel("ROC-AUC (%) pada Uji Out-of-Sample / Holdout")
+    ax1.set_title("1. Perbandingan ROC-AUC Lintas-Studi\n(Riset Internasional vs Pipeline KostKu)", fontsize=9.6, fontweight="bold")
+    ax1.grid(axis="x", linestyle="--", alpha=0.5)
+
+    # Panel 2: Dataset Scale (Log Scale) with Provenance Transparency
+    ax2 = fig.add_subplot(gs[0, 1])
+    ds_items = [
+        ("Bussmann et al.\n(2021 · SME Riil)", 15045, "#F59E0B", "15.045 (Riil SME)"),
+        ("Yeh & Lien\n(2009 · UCI Riil)", 30000, "#0EA5E9", "30.000 (Riil UCI)"),
+        ("Berg et al.\n(2020 · FinTech Riil)", 250000, "#64748B", ">250.000 (Riil E-Com)"),
+        ("KostKu UAS\n(Anchored 1M)", 1000000, "#10B981", "1.000.000 (Anchored)"),
+    ]
+    x_pos = np.arange(len(ds_items))
+    n_vals = [d[1] for d in ds_items]
+    d_cols = [d[2] for d in ds_items]
+    bars2 = ax2.bar(x_pos, n_vals, color=d_cols, width=0.52)
+    ax2.set_yscale("log")
+    ax2.set_ylim(5000, 3500000)
+    for bar, d in zip(bars2, ds_items):
+        ax2.text(bar.get_x() + bar.get_width() / 2, d[1] * 1.22, d[3], ha="center", va="bottom", fontsize=7.2, fontweight="bold")
+    ax2.set_xticks(x_pos)
+    ax2.set_xticklabels([d[0] for d in ds_items], fontsize=7.6)
+    ax2.set_ylabel("Jumlah Observasi (Skala Log)")
+    ax2.set_title("2. Skala Dataset & Transparansi Provenance\n(Riil Lapangan vs Empirical-Anchored)", fontsize=9.6, fontweight="bold")
+    ax2.grid(axis="y", which="both", linestyle="--", alpha=0.45)
+
+    fig.suptitle("Komparasi Empiris Lintas-Studi: Posisi Riset KostKu Terhadap Literatur Internasional", fontsize=12.0, fontweight="bold", y=0.96)
+    _save_both(fig, "cross_study_literature_chart.png")
+
+
 if __name__ == "__main__":
     build_architecture_flowchart()
     build_training_and_thinking_chart()
@@ -694,3 +753,4 @@ if __name__ == "__main__":
     build_reliability_calibration_chart()
     build_single_vs_hierarchical_chart()
     build_confusion_roc_learning_chart()
+    build_cross_study_literature_chart()

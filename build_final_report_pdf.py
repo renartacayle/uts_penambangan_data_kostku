@@ -412,6 +412,7 @@ def build_pdf() -> None:
         ["Gambar 2c", "Reliability Diagram 10-Bin (ECE = 0,0249) & Benchmark 8 Model (LightGBM/HGB vs Hierarchy ML)"],
         ["Gambar 2d", "Bukti Empiris 200k Holdout: Hierarchical ML vs Single AI (Reduksi FP -57,6% s/d -79,6%)"],
         ["Gambar 3 & 3b", "Ablation 4 Tahap, Benchmark Model, Confusion Matrix 2x2, ROC Curve & Learning Curve (2.4k->800k)"],
+        ["Gambar 3c", "Komparasi Data & ROC-AUC Lintas-Studi (KostKu UAS vs Riset Internasional Berg/Bussmann/UCI)"],
         ["Gambar 4 & 5", "Top-15 Korelasi Pearson, Feature Importance Level-3, Sensitivity & Parity 7/7"],
         ["Tabel Audit", "Ringkasan UAS, 3-Tier SLA, K-Means, 42 Fitur, 17 Wilayah UMK, 8 Benchmark, 59 Test PASS"],
     ]
@@ -961,6 +962,36 @@ def build_pdf() -> None:
                 [
                     _fit_image(crl_chart_path, page_w),
                     Paragraph("Gambar 3b. Confusion Matrix 2x2 Holdout 200k (kiri), Kurva ROC (tengah), dan Learning Curve 2.400 -> 800.000 baris (kanan).", style_caption),
+                ]
+            )
+        )
+    story.append(Spacer(1, 4))
+
+    story.append(Paragraph("4.6 Komparasi Data &amp; Performa Empiris Lintas-Studi (KostKu UAS vs Riset Internasional)", style_h3))
+    story.append(
+        Paragraph(
+            "Sebagai pembanding eksternal, tabel berikut menyandingkan skala dataset, domain, dan capaian <i>ROC-AUC</i> yang dipublikasikan pada studi gagal bayar internasional terhadap hasil pipeline KostKu (dengan catatan kejujuran akademik bahwa tiap studi menggunakan populasi dan tingkat kesulitan fitur masing-masing):",
+            style_body,
+        )
+    )
+    cross_rows = [
+        ["Studi / Peneliti", "Domain & Ukuran Data (N)", "Algoritma & Fitur", "ROC-AUC", "Posisi & Relevansi ke KostKu"],
+        ["Berg et al. (2020, RFS)", "E-Commerce Jerman (N > 250.000 transaksi riil)", "Credit Bureau vs Digital Footprint vs Gabungan", "0,683 / 0,696 / 0,736", "Membuktikan sinyal non-finansial menaikkan AUC (+0,053); sejalan dengan fitur SmartLock & Cold-Start KostKu (0,8269)."],
+        ["Yeh & Lien (2009, ESWA)", "UCI Credit Card Default Taiwan (N = 30.000 riil)", "6 Model Kredit + Uji Langsung Pipeline KostKu", "0,7781 (KostKu on UCI)", "Menjadi jangkar empiris manusia riil bagi perilaku dunning & rasio tagihan/limit."],
+        ["Bussmann et al. (2021, Comp. Econ.)", "Kredit UMKM Eropa (N = 15.045 SME riil)", "Logistic Regression vs XGBoost + SHAP", "0,8100 -> 0,9300", "Lonjakan +0,12 AUC dari LR ke tree-ensemble + SHAP sejalan dengan Hierarchy XGBoost-RF + Shapley KostKu."],
+        ["Lessmann et al. (2015, EJOR)", "Benchmark 8 Dataset Kredit (41 Klasifier)", "Model Tunggal vs Heterogeneous Ensemble", "Ensemble Unggul Signifikan", "Mengonfirmasi keunggulan arsitektur bertingkat (Level-1 -> Meta-Arbitrator) dibanding single classifier."],
+        ["Grinsztajn et al. (2022, NeurIPS)", "45 Benchmark Data Tabular Heterogen", "Tree-Based (XGBoost/RF) vs Deep Learning", "Tree Unggul Konsisten", "Justifikasi ilmiah pemilihan XGBoost/RF/LightGBM dibanding Neural Network."],
+        ["KostKu UAS (2026 · FIK UDINUS)", "1.000.000 Baris (Empirical-Anchored: 30k UCI + 2.713 Ledger)", "Hierarchical XGBoost->RF + Platt + Tiny-GBDT", "0,9489 (P=93,64% · ECE=0,0249)", "Unggul di presisi & reduksi alarm palsu (-57,6% s/d -79,6% FP vs Single AI)."],
+    ]
+    story.append(_styled_table(cross_rows, [page_w * 0.18, page_w * 0.21, page_w * 0.18, page_w * 0.14, page_w * 0.29], font_size=6.5))
+    story.append(Spacer(1, 4))
+    cross_chart_path = CHARTS_DIR / "cross_study_literature_chart.png"
+    if cross_chart_path.exists():
+        story.append(
+            KeepTogether(
+                [
+                    _fit_image(cross_chart_path, page_w),
+                    Paragraph("Gambar 3c. Komparasi ROC-AUC dan skala dataset (log-scale) antara studi gagal bayar internasional terpublikasi dan pipeline KostKu UAS.", style_caption),
                 ]
             )
         )
