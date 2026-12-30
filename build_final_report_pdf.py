@@ -1125,14 +1125,21 @@ def build_pdf() -> None:
         )
     )
     story.append(Spacer(1, 4))
-    story.append(Paragraph("6.5 Studi Kasus Numerik End-to-End: 3 Profil Multi-Domain", style_h3))
+    story.append(Paragraph("6.5 Studi Kasus Numerik End-to-End: 3 Profil Multi-Domain (Hasil Live /api/predict, Mode Full-DB)", style_h3))
     case_rows = [
-        ["Profil Studi Kasus", "Input Utama (Gaji / Beban / Buffer)", "Rasio Kunci & Kas", "Output AI & Zona SLA", "Faktor XAI & Aksi Preskriptif"],
-        ["Kasus A · Sewa Kost Defisit (DPD=0, Telat=0)", "Gaji Rp 2,0jt · Sewa Rp 1,1jt (AC) · Depo Rp 500rb", "BTI ~68,6% · Kas Bebas Defisit (-Rp 877rb)", "Merah ~80,7% (Tier 3 Kritis)", "Driver: Kas Defisit & BTI tinggi -> Turunkan sewa <= Rp 700rb atau tambah deposit >= 1,5x."],
-        ["Kasus B · Iuran Rutin SPP/IPL (Listrik 0)", "Gaji Rp 2,5jt · Iuran Rp 800rb · Buffer Rp 500rb", "Rasio Iuran 32,0% · KHL Pangan ketat", "Kuning Waspada (Tier 2)", "Driver: Margin kas tipis pasca KHL -> Aktifkan pengingat H-3 & skema cicil 2 tahap."],
-        ["Kasus C · Cicilan Mikro Kritis (Telat=1, DPD=5)", "Gaji Rp 4,5jt · Cicilan Rp 2,2jt · Agunan Rp 500rb", "DSR = 48,9% (Melampaui batas ideal OJK <= 35%)", "Merah Kritis (Tier 3)", "Driver: DSR 48,9% + DPD 5 hr -> Restrukturisasi tenor agar cicilan <= Rp 1,55jt/bln."],
+        ["Profil Studi Kasus", "Input Utama (Gaji / Beban / Buffer)", "Rasio Kunci & Kas (dari API)", "Output AI Live & Zona SLA", "Interpretasi & Aksi Preskriptif"],
+        ["Kasus A · Sewa Kost Defisit (DPD=0, Telat=0)", "Gaji Rp 2,0jt · Sewa Rp 1,1jt (AC) · Depo Rp 500rb", "BTI 68,36% · Kas Bebas -Rp 887.270", "83,47% · Merah (Tier 3 Kritis)", "Risiko tinggi murni karena defisit kas meski tanpa riwayat telat -> turunkan sewa atau tambah pendapatan/deposit."],
+        ["Kasus B · Iuran Rutin SPP/IPL (Listrik 0)", "Gaji Rp 2,5jt · Iuran Rp 800rb · Buffer Rp 500rb", "Rasio Iuran 32,0% · Kas Bebas +Rp 180.000", "4,22% · Hijau (Tier 1 Aman) · Cold-Start 22,50% Hijau", "Rasio iuran masih sehat; margin kas tipis (+Rp 180rb) sehingga tetap dipantau."],
+        ["Kasus C · Cicilan Mikro (Telat=1, DPD=5)", "Gaji Rp 4,5jt · Cicilan Rp 2,2jt · Agunan Rp 500rb", "DSR 48,89% (> batas ideal 35%) · Kas Bebas +Rp 765.000", "5,73% · Hijau (Full-DB) · Cold-Start 26,06% Hijau", "DSR melampaui 35% namun model memberi Hijau; dengan riwayat buruk (Telat=3, DPD=15, Lunas=1) skor naik ke 92,23% Merah."],
     ]
-    story.append(_styled_table(case_rows, [page_w * 0.19, page_w * 0.21, page_w * 0.18, page_w * 0.15, page_w * 0.27], font_size=6.5))
+    story.append(_styled_table(case_rows, [page_w * 0.18, page_w * 0.20, page_w * 0.18, page_w * 0.18, page_w * 0.26], font_size=6.5))
+    story.append(Spacer(1, 2))
+    story.append(
+        Paragraph(
+            "<b>Catatan Kejujuran Analisis:</b> Kasus C menunjukkan keterbatasan nyata: DSR 48,89% saja belum otomatis memicu zona Merah pada model, karena sinyal terkuat berasal dari riwayat keterlambatan dan pelunasan (<i>Late_History_Count</i>, <i>Days_Past_Due</i>, <i>Paid_Invoice_Ratio</i>), bukan rasio beban semata. Karena itu DSR ditampilkan sebagai indikator pendamping (ambang OJK 35%) dan bukan sebagai aturan penentu tier.",
+            style_body,
+        )
+    )
     story.append(Spacer(1, 4))
 
     # BAB VII: VERIFIKASI PRODUKSI E2E
