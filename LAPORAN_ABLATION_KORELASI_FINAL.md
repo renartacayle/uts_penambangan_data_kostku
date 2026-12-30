@@ -1,15 +1,15 @@
-# Laporan Evaluasi Final — Sistem Prediksi Risiko Tunggakan Sewa KostKu
+# Laporan Evaluasi Final — Sistem Prediksi Risiko Gagal Bayar Multi-Domain KostKu (UAS FIK UDINUS)
 
-Dokumen ini merangkum metrik terverifikasi setelah sinkronisasi bobot makroekonomi, harga pangan Bapanas, dan termal suhu–kelembapan pada dataset 1.000.000 baris, retrain model hirarki penuh (`Hierarchical XGBoost -> RF`), distilasi Tiny-GBDT (`75` tree Full-DB & `30` tree Cold-Start), serta verifikasi endpoint produksi `riuph.me` dan `api-ml.riuph.me`.
+Dokumen ini merangkum metrik terverifikasi setelah full retraining pada **1.000.000 baris** (`Hierarchical XGBoost -> Meta-RF` + `LightGBM` + `HistGradientBoosting`), audit kalibrasi probabilitas 10-bin (`ECE = 0,0249`), klasterisasi `K-Means (k=4)`, distilasi Tiny-GBDT (`85` tree Full-DB & `30` tree Cold-Start), Mode Multi-Domain (*Sewa Kost*, *Iuran Rutin SPP/IPL/BPJS*, *Cicilan/Utang Mikro + DSR*), Suite XAI 4-Panel + Kurva ICE/PDP + Cost-Benefit (`Elkan, 2001`), Asisten AI v3, serta verifikasi produksi live `https://riuph.me/datamining` dan `https://api-ml.riuph.me`.
 
 ## 1. Ringkasan Dataset & Komposisi
 
 | Komponen | Nilai Terverifikasi |
 | --- | --- |
 | Total Observasi | `1.000.000` baris (`800.000` train / `200.000` holdout) |
-| Rasio Target (`Payment_Status = 1`) | **`25,52%`** (`744.768` aman / `255.232` gagal bayar) |
-| Sumber Empiris Penjangkar | UCI Credit Card Default (`30.000` baris), Yahoo Finance 5Y, Open-Meteo 5Y, World Bank CPI, Bapanas RI, Kepgub UMK/UMP 2026 (17 kota/kab), KostKu Production Ledger |
-| Fitur Input & Turunan | `36` kolom kanonik -> `58` fitur ter-engineer (Stage 3 penuh) |
+| Rasio Target (`Payment_Status = 1`) | **`41,07%`** (`589.347` aman / `410.653` gagal bayar) |
+| Sumber Empiris Penjangkar | UCI Credit Card Default (`30.000` debitur), Yahoo Finance 5Y, Open-Meteo 5Y, World Bank CPI, Bapanas RI, Kepgub UMK/UMP 2026 (17 kota/kab), KostKu Ledger (`2.713` record gabungan) |
+| Fitur Input & Turunan | `42` input model (`36` kanonik + `6` extended) -> `61` fitur ter-engineer (Stage 3 penuh) |
 
 ## 1B. Flowchart & Cara Kerja AI (Input -> Training -> Thinking -> Output)
 
@@ -17,84 +17,84 @@ Dokumen ini merangkum metrik terverifikasi setelah sinkronisasi bobot makroekono
 
 ![Pipeline Training 1M & Anatomi Thinking AI](./report_charts/ai_training_and_thinking_chart.png)
 
-## 2. Ablation Study & Benchmark 6 Arsitektur
+![Visualisasi K-Means Clustering Tanpa Label vs Berlabel](./report_charts/kmeans_clusters_chart.png)
+
+![Audit Kalibrasi Probabilitas 10-Bin & Benchmark 8 Model](./report_charts/reliability_calibration_chart.png)
+
+## 2. Ablation Study, Benchmark 8 Model & Kalibrasi ECE
 
 ![Ablation dan Benchmark Model KostKu](./report_charts/ablation_and_benchmarks.png)
 
 ### Tabel Ablation Study (Holdout `200.000` Baris)
 
-| Tahap Fitur | Jumlah Fitur | ROC-AUC | PR-AUC | F1 (@0.50) | Kenaikan Konteks |
+| Tahap Fitur | Jumlah Fitur | ROC-AUC | PR-AUC | F1 (`@0.50`) | Kenaikan Konteks |
 | --- | :---: | :---: | :---: | :---: | --- |
-| **Stage 0**: Tanpa DB KostKu (Makro + Affordability Only) | `25` | `0.6846` | `0.4820` | `0.3231` | Baseline calon penghuni baru (`0` histori KostKu) |
-| **Stage 1**: Tagihan, Deposit & Kontrak KostKu | `23` | `0.8913` | `0.7906` | `0.6757` | `+0.2067` AUC dari rekam bayar & rasio tagihan |
-| **Stage 2**: + IoT Listrik PLN, Appliance & SmartLock | `47` | `0.8922` | `0.7909` | `0.6748` | Sinyal non-finansial (akses SmartLock, kWh AC) |
-| **Stage 3**: Full Pipeline (+ Makro & Bapanas Live) | `58` | **`0.9090`** | **`0.8170`** | **`0.7074`** | **`+0.0168` AUC & `+0.0261` PR-AUC** dari makro/pangan live |
+| **Stage 0**: Tanpa DB KostKu (Makro + Affordability Only) | `31` | `0.8269` | `0.8181` | `0.7003` | Baseline calon pengguna baru (`0` histori KostKu) |
+| **Stage 1**: Tagihan, Deposit & Kontrak KostKu | `23` | `0.9386` | `0.9267` | `0.8348` | `+0.1117` AUC dari rekam bayar & rasio tagihan |
+| **Stage 2**: + IoT Listrik PLN, Appliance & SmartLock | `50` | `0.9381` | `0.9258` | `0.8338` | Sinyal perilaku non-finansial (akses SmartLock, kWh AC) |
+| **Stage 3**: Full Pipeline (+ Makro & Bapanas Live) | `61` | **`0.9446`** | **`0.9322`** | **`0.8405`** | **`+0.0065` AUC & `+0.0064` PR-AUC** dari makro/pangan live |
 
-### Tabel Benchmark 6 Model (Holdout `200.000` Baris)
+### Tabel Benchmark 8 Model (Holdout `200.000` Baris)
 
 | Model | Threshold | Precision | Recall | F1-Score | ROC-AUC | PR-AUC | Brier Score |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Hierarchical XGBoost -> RF (Utama)** | `0.80` | **`0.9007`** | `0.4778` | `0.6243` | `0.9085` | `0.8169` | `0.0983` |
-| **Fallback Macro & Affordability Only (Cold-Start)** | `0.38` | `0.5670` | `0.2944` | `0.3876` | `0.6846` | `0.4820` | `0.1691` |
-| **Flat Random Forest (Proposal Awal)** | `0.50` | `0.6426` | `0.7896` | `0.7086` | `0.9032` | `0.7984` | `0.1236` |
-| **XGBoost Single-Stage** | `0.50` | `0.8229` | `0.6319` | **`0.7149`** | **`0.9145`** | **`0.8247`** | **`0.0945`** |
-| **Decision Tree (CART)** | `0.50` | `0.6265` | `0.7855` | `0.6971` | `0.8923` | `0.7742` | `0.1277` |
-| **Logistic Regression (Balanced)** | `0.50` | `0.6273` | **`0.8032`** | `0.7044` | `0.9033` | `0.8093` | `0.1216` |
+| **Hierarchical XGBoost -> RF (Utama)** | `0.805` | **`0.9364`** | `0.7254` | `0.8175` | `0.9489` | `0.9386` | `0.0882` |
+| **HistGradientBoosting (Scikit-learn)** | `0.50` | `0.8773` | `0.8326` | `0.8544` | **`0.9518`** | **`0.9408`** | **`0.0848`** |
+| **LightGBM Single-Stage** | `0.50` | `0.8769` | **`0.8333`** | **`0.8545`** | `0.9517` | `0.9406` | `0.0849` |
+| **XGBoost Single-Stage** | `0.50` | `0.8742` | `0.8082` | `0.8399` | `0.9443` | `0.9307` | `0.0941` |
+| **Flat Random Forest (Proposal Awal)** | `0.50` | `0.7948` | `0.8378` | `0.8158` | `0.9223` | `0.8976` | `0.1197` |
+| **Logistic Regression (Balanced)** | `0.50` | `0.7733` | `0.8240` | `0.7978` | `0.9096` | `0.8888` | `0.1203` |
+| **Decision Tree (CART)** | `0.50` | `0.7765` | `0.8072` | `0.7916` | `0.9038` | `0.8752` | `0.1229` |
+| **Fallback Macro & Affordability Only (Cold-Start)** | `0.62` | `0.8453` | `0.5576` | `0.6719` | `0.8269` | `0.8181` | `0.1569` |
 
-## 3. Audit Korelasi Fitur & Feature Importance Level-3
+> **Audit Kalibrasi 10-Bin (`calibration_audit`):** `ECE = 0.0249`, `MCE = 0.1039`, `Brier Score = 0.0882`. Kalibrasi per zona 3-Tier SLA: Tier 1 Aman (`9.14%` pred vs `10.13%` aktual), Tier 2 Waspada (`59.80%` vs `55.16%`), Tier 3 Kritis (`94.17%` vs `93.64%`).
+
+## 3. Klasterisasi K-Means (`k=4`) & Audit Korelasi Fitur
+
+- **K-Means (`Silhouette = 0.1778`, tanpa melihat label saat clustering):**
+  - `C0 · Likuiditas Kuat & Disiplin` (`17,43%`): Default rate **`7,65%`**, rata-rata `Bill/Income = 0.166`, kas bebas `+Rp 3.222.957`
+  - `C1 · Moderat / Pengguna AC Stabil` (`35,17%`): Default rate **`26,54%`**, rata-rata `Bill/Income = 0.491`
+  - `C2 · Tekanan Kas & Margin Tipis` (`25,70%`): Default rate **`51,10%`**, rata-rata `Bill/Income = 0.684`
+  - `C3 · Risiko Tinggi (Defisit / Telat)` (`21,70%`): Default rate **`79,26%`**, rata-rata `DPD = 11.76` hari, `Late = 3.21x`
 
 ![Korelasi dan Importance Fitur KostKu](./report_charts/correlation_and_importance.png)
 
-| Fitur | Domain | Pearson r vs `Payment_Status` | Spearman rho | Dipruning di Ridge Surrogate? |
-| --- | --- | :---: | :---: | :---: |
-| `Late_History_Count` | Kontrak & Tagihan | **`+0.5861`** | `+0.5204` | Tidak |
-| `Days_Past_Due` | Kontrak & Tagihan | **`+0.5404`** | `+0.5031` | Tidak |
-| `Paid_Invoice_Ratio` | Kontrak & Tagihan | **`-0.4663`** | `-0.4668` | Tidak |
-| `Accrued_Late_Fee_IDR` | Kontrak & Tagihan | `+0.4586` | `+0.4155` | Tidak |
-| `SmartLock_Access_Count` | Kamar & IoT | **`-0.3110`** | `-0.3116` | Tidak |
-| `Bill_to_Income_Ratio` | Kontrak & Tagihan | `+0.2661` | `+0.2269` | Tidak |
-| `Macro_Stress_Idx` | Makro & Pangan | **`+0.1973`** | `+0.1403` | Tidak |
-| `Rice_Price_IDR` | Makro & Pangan | `+0.1783` | `+0.0958` | Tidak |
-| `Inflation_CPI_Pct` | Makro & Pangan | `+0.1776` | `+0.0925` | Tidak |
-| `Discretionary_Cash` | Kontrak & Tagihan | `-0.1729` | `-0.2147` | Ya (Ridge), **Aktif di Tiny-GBDT** |
-| `Egg_Price_IDR` | Makro & Pangan | `+0.1651` | `+0.0962` | Tidak |
-| `DXY_Index` | Makro & Pangan | `+0.1531` | `+0.1171` | Tidak |
-| `JPY_Vol_Idx` | Makro & Pangan | `+0.1520` | `+0.0914` | Tidak |
-| `USD_IDR_Rate` | Makro & Pangan | `+0.1503` | `+0.1158` | Tidak |
-| `IHSG_Composite` | Makro & Pangan | **`-0.1474`** | `-0.1162` | Tidak |
+| Fitur | Pearson `r` vs `Payment_Status` | Spearman `rho` | Dipruning di Ridge Surrogate? |
+| --- | :---: | :---: | :---: |
+| `Bill_to_Income_Ratio` | **`+0.4888`** | `+0.5077` | Tidak |
+| `Late_History_Count` | **`+0.4570`** | `+0.4238` | Tidak |
+| `Days_Past_Due` | **`+0.4279`** | `+0.4070` | Tidak |
+| `Discretionary_Cash` | **`-0.4172`** | `-0.5278` | Ya (Ridge), **Aktif di Tiny-GBDT** |
+| `Accrued_Late_Fee_IDR` | `+0.3810` | `+0.3722` | Tidak |
+| `Paid_Invoice_Ratio` | **`-0.3632`** | `-0.3813` | Tidak |
+| `Income_Est` | `-0.3268` | `-0.3990` | Ya (Ridge), **Aktif di Tiny-GBDT** |
+| `SmartLock_Access_Count` | **`-0.2479`** | `-0.2499` | Tidak |
+| `Basic_Living_Cost` | `-0.1941` | `-0.2084` | Ya (Ridge) |
+| `Macro_Stress_Idx` | **`+0.1440`** | `+0.1038` | Tidak |
+| `Rice_Price_IDR` | `+0.1285` | `+0.0675` | Tidak |
+| `Inflation_CPI_Pct` | `+0.1279` | `+0.0696` | Tidak |
+| `Egg_Price_IDR` | `+0.1202` | `+0.0730` | Tidak |
+| `Electricity_Cost_IDR` | `+0.1187` | `+0.1212` | Tidak |
 
-## 4. Uji Sensitivitas Makro/Cuaca, Backtest DB Nyata & Paritas Runtime `7/7`
+## 4. Uji Sensitivitas, Backtest DB Nyata, Pengujian Otomatis & Latensi Live
 
 ![Sensitivitas Stress Test dan Paritas Runtime](./report_charts/sensitivity_and_parity.png)
 
-### Backtest DB Operasional KostKu (`db.json` & `demo_db.json`)
+### Backtest DB Operasional KostKu (`db.json` & `demo_db.json`, `N = 5` Berlabel)
 
 | Tenant Ref | Sumber | Label Aktual | Skor Full-DB | Skor Cold-Start | DPD | Riwayat Telat |
 | --- | --- | :---: | :---: | :---: | :---: | :---: |
-| `PROD•••155` | `db.json (Production · Real)` | `1` (Nunggak) | **`94,54%`** (Tier-3 Merah) | `28,30%` | `30` hari | `1` |
-| `MITR•••918` | `demo_db.json (Mitra)` | `1` (Nunggak) | **`87,43%`** (Tier-3 Merah) | `24,67%` | `30` hari | `1` |
-| `MITR•••205` | `demo_db.json (Mitra)` | `1` (Nunggak) | `44,95%` (Tier-2 Kuning) | `27,18%` | `6` hari | `1` |
-| `MITR•••919` | `demo_db.json (Mitra)` | `0` (Lancar) | **`4,97%`** (Tier-1 Hijau) | `21,67%` | `0` hari | `0` |
-| `MITR•••920` | `demo_db.json (Mitra)` | `0` (Lancar) | **`4,91%`** (Tier-1 Hijau) | `20,33%` | `0` hari | `0` |
+| `PROD•••155` | `db.json (Production)` | `1` (Nunggak) | **`93,01%`** (Tier-3 Merah) | `29,11%` | `30` hari | `1` |
+| `MITR•••918` | `demo_db.json (Mitra Network)` | `1` (Nunggak) | **`84,74%`** (Tier-3 Merah) | `27,22%` | `30` hari | `1` |
+| `MITR•••205` | `demo_db.json (Mitra Network)` | `1` (Nunggak) | `21,75%` (Low-DPD caveat) | `26,39%` | `6` hari | `1` |
+| `MITR•••919` | `demo_db.json (Mitra Network)` | `0` (Lancar) | **`4,20%`** (Tier-1 Hijau) | `23,72%` | `0` hari | `0` |
+| `MITR•••920` | `demo_db.json (Mitra Network)` | `0` (Lancar) | **`4,17%`** (Tier-1 Hijau) | `20,28%` | `0` hari | `0` |
 
-### Paritas 7-Skenario: Python API vs Edge Tiny-GBDT (`75` Tree Full-DB + `30` Tree Cold-Start)
+### Pengujian Otomatis (`59/59 PASS`), Latensi Live & Dukungan Riset Internasional
 
-| Skenario Uji | Python API | Edge Tiny-GBDT | Selisih | Tier Parity |
-| --- | :---: | :---: | :---: | :---: |
-| 1. Safe AC Tenant (`full_db`) | `4,87%` | `4,78%` | `-0,09%` | **Match (`success`)** |
-| 2. Borderline AC + DPD 4 (`full_db`) | `62,01%` | `42,69%` | `-19,32%` | **Match (`warning`)** |
-| 3. Macro Crisis Borderline (`full_db`) | `90,72%` | `89,75%` | `-0,97%` | **Match (`danger`)** |
-| 4. High Risk Default + Skip (`full_db`) | `95,67%` | `96,30%` | `+0,63%` | **Match (`danger`)** |
-| 5. Cold-Start Safe Tenant | `15,26%` | `16,48%` | `+1,22%` | **Match (`success`)** |
-| 6. Cold-Start Stressed Prospect | `89,82%` | `85,06%` | `-4,76%` | **Match (`danger`)** |
-| 7. Non-Kost Rp 0 Sewa (`auto`) | `15,48%` | `15,16%` | `-0,32%` | **Match (`success`)** |
-
-## 5. Audit Verifikasi Produksi End-to-End
-
-| Endpoint Produksi | Pengujian | Status & Hasil |
-| --- | --- | --- |
-| `https://riuph.me/datamining` | Live bundle deploy `3d472cd5.riuph-web.pages.dev` | HTTP `200`, memuat `index-BFN70wXk.js` & `DataMiningDashboard-BtEh1ehC.js` |
-| `https://riuph.me/api/datamining/macro` | Semarang (`nocache` vs cache HIT), Pin Kediri, Shortlink `maps.app.goo.gl/3Hi72uS1ogAdJSXU6` | HTTP `200` (`156.5ms` warm / `135.8ms` Kediri, Worker cache latency `5ms`), UMK Kediri `Rp 2.742.806`, Bapanas `city_id=255` (`Beras Rp 13.050/Kg`, `Telur Rp 25.667/Kg`), `USD_IDR 18.288`, `IHSG 5.262,6` |
-| `https://api-ml.riuph.me/api/health` | Status model live Cloudflare Tunnel | HTTP `200`, `calibrated_threshold: 0.8`, `total_rows: 1000000` |
-| `https://api-ml.riuph.me/api/predict` | 6 payload (`Full-DB Safe`, `Borderline`, `High Humidity 95%`, `Macro Crisis`, `Cold-Start`, `Non-Kost`) | HTTP `200` seluruhnya (`287–412ms`), `5,54% -> 62,01% -> 90,64%` (`danger`), `Cold-Start 84,89%`, `Non-Kost 18,19%` |
-| `https://api-ml.riuph.me/api/train/realtime` | Permintaan POST tanpa header `X-Admin-Token` | Ditolak aman dengan **HTTP `401 Unauthorized`** |
+- **Python Backend (`21/21 PASS`):** `test_api_security.py` (`4/4`), `test_chat_assistant.py` (`13/13`), `test_maps_and_regions.py` (`4/4`).
+- **Frontend Edge, XAI & Chat (`38/38 PASS` across 12 suites):** `npx tsc --noEmit` (`0` error), `npm test`, dan `npm run build` (`< 276 kB/chunk`).
+- **Latensi Live (`15x` request via `https://api-ml.riuph.me`):**
+  - `POST /api/predict`: `15/15 HTTP 200` · `p50 = 371.1 ms` · `p95 = 603.6 ms`
+  - `POST /api/chat` (Counterfactual Solver): `15/15 HTTP 200` · `p50 = 1,778.5 ms` · `p95 = 1,936.1 ms`
+- **Landasan Riset Internasional Utama:** Wolpert (1992), Breiman (2001), Chen & Guestrin (2016), Ke et al. (2017, LightGBM), Lessmann et al. (2015, EJOR), Berg et al. (2020, Review of Financial Studies), Grinsztajn et al. (2022, NeurIPS), Bussmann et al. (2021, Computational Economics), Lundberg & Lee (2017, SHAP), Wachter et al. (2018, Harvard JLT), Guo et al. (2017, ICML ECE), Elkan (2001, IJCAI), Yeh & Lien (2009), dan MacQueen (1967).
