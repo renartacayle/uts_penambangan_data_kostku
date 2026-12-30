@@ -52,7 +52,9 @@ def _draw_footer(canvas: Any, doc: Any) -> None:
         "Laporan UAS Penambangan Data · Oscar Herdian Wijaya (A11.2025.16309) · FIK UDINUS",
     )
     canvas.setFont("Times-Roman", 9.0)
-    canvas.drawRightString(A4[0] - 30 * mm, 13 * mm, f"Halaman {max(1, doc.page - 1)}")
+    roman_front = {2: "i", 3: "ii", 4: "iii", 5: "iv"}
+    page_label = roman_front[doc.page] if doc.page in roman_front else f"Halaman {max(1, doc.page - 5)}"
+    canvas.drawRightString(A4[0] - 30 * mm, 13 * mm, page_label)
     canvas.restoreState()
 
 
@@ -304,7 +306,117 @@ def build_pdf() -> None:
     hist = ep["historical_series_stats"]
     reg = art["regulatory_benchmarks"]
 
-    # HALAMAN 2: ABSTRAK & RINGKASAN EKSEKUTIF
+    # HALAMAN 2 (i): LEMBAR PENGESAHAN
+    story.append(Paragraph("LEMBAR PENGESAHAN", style_h2))
+    story.append(Spacer(1, 6 * mm))
+    story.append(
+        Paragraph(
+            "Laporan Proyek Akhir Ujian Akhir Semester (UAS) Mata Kuliah Penambangan Data (<i>Data Mining</i>) ini telah disusun dan disahkan untuk diajukan sebagai salah satu syarat evaluasi akademik pada Program Studi S1 Teknik Informatika, Fakultas Ilmu Komputer, Universitas Dian Nuswantoro Semarang.",
+            style_body,
+        )
+    )
+    story.append(Spacer(1, 4 * mm))
+    pengesahan_rows = [
+        ["Atribut Proyek", "Keterangan"],
+        ["Judul Proyek UAS", "Prediksi Risiko Tunggakan Pembayaran Sewa Kost Menggunakan Hierarchical XGBoost-RF, Calibrated Tiny-GBDT Edge Surrogate, dan Telemetri Makro-Pangan Indonesia (Multi-Domain: Kost, Iuran, Cicilan/Utang)"],
+        ["Nama Penyusun", "Oscar Herdian Wijaya"],
+        ["NIM", "A11.2025.16309"],
+        ["Kelompok / Kelas", "A11.4514"],
+        ["Program Studi / Fakultas", "S1 Teknik Informatika · Fakultas Ilmu Komputer (FIK)"],
+        ["Institusi", "Universitas Dian Nuswantoro (UDINUS) Semarang"],
+        ["Dosen Pengampu", "Junta Zeniarja, M.Kom"],
+        ["Tautan Produksi Live", "https://riuph.me/datamining · API: https://api-ml.riuph.me"],
+    ]
+    story.append(_styled_table(pengesahan_rows, [page_w * 0.30, page_w * 0.70], font_size=8.2))
+    story.append(Spacer(1, 14 * mm))
+    sig_style = ParagraphStyle(
+        "SigCenter",
+        fontName="Times-Roman",
+        fontSize=10.0,
+        leading=14.0,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    sig_tbl = Table(
+        [
+            [
+                Paragraph("Menyetujui,<br/>Dosen Pengampu<br/><br/><br/><br/><b><u>Junta Zeniarja, M.Kom</u></b><br/>FIK Universitas Dian Nuswantoro", sig_style),
+                Paragraph("Semarang, Desember 2026<br/>Penyusun,<br/><br/><br/><br/><b><u>Oscar Herdian Wijaya</u></b><br/>NIM. A11.2025.16309", sig_style),
+            ]
+        ],
+        colWidths=[page_w * 0.50, page_w * 0.50],
+    )
+    sig_tbl.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    story.append(sig_tbl)
+    story.append(PageBreak())
+
+    # HALAMAN 3 (ii): KATA PENGANTAR
+    story.append(Paragraph("KATA PENGANTAR", style_h2))
+    story.append(Spacer(1, 4 * mm))
+    story.append(
+        Paragraph(
+            "Puji syukur kehadirat Tuhan Yang Maha Esa atas rahmat dan karunia-Nya sehingga penulis dapat menyelesaikan <b>Laporan Proyek Akhir Ujian Akhir Semester (UAS) Penambangan Data</b> dengan judul <i>\"Prediksi Risiko Tunggakan Pembayaran Sewa Kost Menggunakan Hierarchical XGBoost-RF, Calibrated Tiny-GBDT Edge Surrogate, dan Telemetri Makro-Pangan Indonesia\"</i> beserta implementasi dashboard web interaktif yang telah berjalan secara daring pada <i>https://riuph.me/datamining</i>.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "Proyek ini dirancang untuk menjawab tantangan nyata dalam deteksi dini risiko gagal bayar sewa kost (<i>skip risk</i>), iuran rutin (SPP/IPL/BPJS), maupun cicilan/utang mikro tanpa terjebak <i>zero-history trap</i> bagi calon pengguna baru. Dengan memadukan arsitektur <i>Hierarchical Machine Learning 3-Level</i>, distilasi <i>Tiny-GBDT Edge Surrogate</i>, klasterisasi <i>K-Means</i>, <i>Explainable AI (XAI) 4-Panel</i>, serta Asisten AI v3 berbasis <i>Counterfactual Solver</i>, seluruh proses data mining mulai dari pemahaman data hingga deployment produksi dapat diaudit secara transparan.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "Penulis mengucapkan terima kasih yang sebesar-besarnya kepada <b>Bapak Junta Zeniarja, M.Kom</b> selaku dosen pengampu mata kuliah Penambangan Data di Fakultas Ilmu Komputer Universitas Dian Nuswantoro atas arahan akademik, masukan terkait interpretabilitas XAI, serta standar evaluasi yang mendorong terwujudnya sistem ini.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "Penulis menyadari bahwa penelitian dan perangkat lunak ini masih dapat terus dikembangkan seiring bertambahnya data transaksi lapangan yang tervalidasi. Oleh karena itu, kritik dan saran yang membangun sangat diharapkan demi penyempurnaan di masa mendatang.",
+            style_body,
+        )
+    )
+    story.append(Spacer(1, 10 * mm))
+    story.append(
+        Paragraph(
+            "Semarang, Desember 2026<br/><b>Oscar Herdian Wijaya</b>",
+            ParagraphStyle("KataSign", parent=style_body, alignment=TA_RIGHT),
+        )
+    )
+    story.append(PageBreak())
+
+    # HALAMAN 4 (iii): DAFTAR ISI, DAFTAR GAMBAR & DAFTAR TABEL
+    story.append(Paragraph("DAFTAR ISI, DAFTAR GAMBAR &amp; DAFTAR TABEL", style_h2))
+    toc_rows = [
+        ["Bagian / Bab", "Judul Bagian", "Halaman"],
+        ["Halaman Awal", "Sampul Resmi, Lembar Pengesahan, Kata Pengantar, Daftar Isi, Abstrak", "i – iv"],
+        ["BAB I", "Identifikasi Masalah, Rumusan, Tujuan & Kerangka 3-Tier SLA", "Bagian 1"],
+        ["BAB II", "Cara Kerja AI, Argumen Hierarchy ML, K-Means Clustering & Audit Kalibrasi ECE", "Bagian 2"],
+        ["BAB III", "Kamus Fitur (42 Input Model), Regulasi PLN/Dunning & 17 Wilayah UMK", "Bagian 3"],
+        ["BAB IV", "Ablation, Benchmark 8 Model, Confusion Matrix, Learning Curve & UCI Riil", "Bagian 4"],
+        ["BAB V", "Audit Korelasi Dataset 1M & Feature Importance Level-3", "Bagian 5"],
+        ["BAB VI", "Audit Ledger KostKu, Backtest Nyata, Uji Stress & Paritas 7/7 Edge", "Bagian 6"],
+        ["BAB VII", "Verifikasi Produksi End-to-End Live & Keamanan", "Bagian 7"],
+        ["BAB VIII", "Hasil Lengkap Pengujian Otomatis (59/59 Test PASS · Zero Error)", "Bagian 8"],
+        ["BAB IX", "Keterbatasan Empiris, Asisten AI v3 & Generalisasi Multi-Domain", "Bagian 9"],
+        ["Daftar Pustaka", "Referensi Ilmiah, Sumber Data Resmi & Tautan Repositori", "Akhir"],
+    ]
+    story.append(_styled_table(toc_rows, [page_w * 0.22, page_w * 0.62, page_w * 0.16], align_right_cols=(2,), font_size=7.6))
+    story.append(Spacer(1, 5 * mm))
+    fig_tbl_rows = [
+        ["Daftar Gambar & Audit Utama", "Keterangan Visual / Evaluasi Terlampir"],
+        ["Gambar 1", "Flowchart End-to-End Cara Kerja AI KostKu (4 Sumber Input -> Router -> 3-Tier SLA)"],
+        ["Gambar 2", "Alur Pelatihan 1 Juta Baris + Distilasi Tiny-GBDT & Anatomi Thinking Level-1/2/3"],
+        ["Gambar 2b", "Visualisasi K-Means (k=4) Tanpa Label vs Overlay Label Payment_Status (PCA 2D)"],
+        ["Gambar 2c", "Reliability Diagram 10-Bin (ECE = 0,0249) & Benchmark 8 Model (LightGBM/HGB vs Hierarchy ML)"],
+        ["Gambar 3 & 4", "Ablation 4 Tahap, Benchmark Model, Sensitivity & Parity + Korelasi 42 Fitur"],
+        ["Tabel Audit", "Ringkasan UAS, 3-Tier SLA, K-Means, 42 Fitur, 17 Wilayah UMK, 8 Benchmark, 59 Test PASS"],
+    ]
+    story.append(_styled_table(fig_tbl_rows, [page_w * 0.26, page_w * 0.74], font_size=7.6))
+    story.append(PageBreak())
+
+    # HALAMAN 5 (iv): ABSTRAK & RINGKASAN EKSEKUTIF
     story.append(Paragraph("ABSTRAK", style_h2))
     story.append(
         Paragraph(
