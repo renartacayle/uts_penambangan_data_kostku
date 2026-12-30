@@ -389,6 +389,27 @@ class TestChatAssistant(unittest.TestCase):
         self.assertIn("LightGBM", ans_bm)
         self.assertIn("HistGradientBoosting", ans_bm)
 
+        # 6. Multi-Domain: iuran & cicilan/utang mikro
+        ans_cf_cicilan, _e5, int_cf_cicilan, _s5, ap_cf_cicilan = self.ask_full(
+            "Berapa cicilan maksimal biar gaji 5jt aman?"
+        )
+        self.assertEqual(int_cf_cicilan, "whatif_counterfactual")
+        self.assertIsInstance(ap_cf_cicilan, dict)
+        self.assertEqual(ap_cf_cicilan["Income_Est"], 5_000_000)
+
+        ans_iuran, _e6, int_iuran, _s6, ap_iuran = self.ask_full(
+            "Kalau gaji 4jt iuran 800rb tanpa agunan aman gak?"
+        )
+        self.assertEqual(int_iuran, "whatif_simulation")
+        self.assertEqual(ap_iuran["Monthly_Rent"], 800_000)
+        self.assertEqual(ap_iuran["Deposit_IDR"], 0)
+
+        ans_md_info, _e7, int_md_info, _s7, _a7 = self.ask_full(
+            "Bisa dipakai buat gagal bayar utang atau iuran SPP?"
+        )
+        self.assertEqual(int_md_info, "multi_domain_generalization")
+        self.assertIn("DSR", ans_md_info)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

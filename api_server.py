@@ -1209,6 +1209,7 @@ def _is_out_of_domain(q_clean: str) -> bool:
     strong_anchors = (
         "kost", "kostku", "sewa", "kamar", "penghuni", "hierarchy", "xgboost",
         "kmeans", "bapanas", "coldstart", "cold start", "udinus", "dunning", "smartlock", "open-meteo",
+        "iuran", "spp", "ipl", "bpjs", "utang", "hutang", "cicilan", "angsuran", "kredit", "pinjaman", "paylater", "dsr",
     )
     return not any(
         (a in q_clean if " " in a else bool(re.search(rf"\b{re.escape(a)}\b", q_clean)))
@@ -1272,9 +1273,12 @@ def _extract_distinct_cities(q_low: str) -> List[str]:
 def _parse_inline_whatif(question_raw: str) -> Optional[Dict[str, Any]]:
     q_low = question_raw.lower()
     inc = _extract_labeled_amount(q_low, r"gaji|pendapatan|penghasilan|uang\s+saku|income|salary")
-    rent = _extract_labeled_amount(q_low, r"sewa|kost|kosan|harga\s+kamar|bayar\s+kamar|rent")
-    dep = _extract_labeled_amount(q_low, r"deposit|depo|jaminan")
-    no_deposit = bool(re.search(r"\b(?:tanpa|no|0|nol)\s*(?:deposit|depo|jaminan)\b|\b(?:deposit|depo)\s*(?:0|nol)\b", q_low))
+    rent = _extract_labeled_amount(
+        q_low,
+        r"sewa|kost|kosan|harga\s+kamar|bayar\s+kamar|rent|iuran|spp|ipl|bpjs|cicilan|angsuran|utang|hutang|kredit|pinjaman|paylater"
+    )
+    dep = _extract_labeled_amount(q_low, r"deposit|depo|jaminan|uang\s+muka|agunan|cadangan|tabungan|buffer")
+    no_deposit = bool(re.search(r"\b(?:tanpa|no|0|nol)\s*(?:deposit|depo|jaminan|agunan|cadangan)\b|\b(?:deposit|depo|agunan|cadangan)\s*(?:0|nol)\b", q_low))
     if no_deposit:
         dep = 0.0
 
@@ -1333,9 +1337,9 @@ def _parse_whatif_comparison(question_raw: str) -> Optional[Dict[str, Any]]:
     if not re.search(r"\b(?:atau|vs\.?|dibanding|bedanya|lebih\s+aman|pilih)\b", q_low):
         return None
     inc = _extract_labeled_amount(q_low, r"gaji|pendapatan|penghasilan|uang\s+saku|income|salary")
-    rents = [r for r in _extract_all_labeled_amounts(q_low, r"sewa|kost|kosan|harga\s+kamar|bayar\s+kamar|rent") if 50_000 <= r <= 30_000_000]
+    rents = [r for r in _extract_all_labeled_amounts(q_low, r"sewa|kost|kosan|harga\s+kamar|bayar\s+kamar|rent|iuran|spp|ipl|bpjs|cicilan|angsuran|utang|hutang|kredit|pinjaman|paylater") if 50_000 <= r <= 30_000_000]
     deps = []
-    for d in _extract_all_labeled_amounts(q_low, r"deposit|depo|jaminan"):
+    for d in _extract_all_labeled_amounts(q_low, r"deposit|depo|jaminan|uang\s+muka|agunan|cadangan|tabungan|buffer"):
         if 0 <= d <= 50_000_000:
             deps.append(d)
     if re.search(r"\b(?:deposit|depo)\s*(?:0|nol)\b|\btanpa\s+(?:deposit|depo)\b", q_low) and 0.0 not in deps:
@@ -1410,11 +1414,11 @@ def _parse_counterfactual_query(
     region = parsed_nums.get("region") or base.get("region") or "semarang"
     room_type = parsed_nums.get("Room_Type") or base.get("Room_Type") or sim_ctx.get("Room_Type") or "Kamar AC"
 
-    if re.search(r"(?:sewa|kost|harga\s+kamar)\s*(?:maksimal|maks|tertinggi|paling\s+mahal)|maksimal\s+(?:sewa|kost)", q_low) and inc:
+    if re.search(r"(?:sewa|kost|harga\s+kamar|iuran|spp|ipl|bpjs|cicilan|angsuran|utang|hutang|kredit|pinjaman|paylater)\s*(?:maksimal|maks|tertinggi|paling\s+mahal|paling\s+besar)|maksimal\s+(?:sewa|kost|iuran|cicilan|angsuran|utang|hutang)", q_low) and inc:
         return {"target": "max_rent", "Income_Est": float(inc), "Deposit_IDR": float(dep) if dep is not None else None, "region": region, "Room_Type": str(room_type)}
     if re.search(r"(?:gaji|pendapatan|penghasilan)\s*(?:minimal|min|paling\s+kecil)|minimal\s+(?:gaji|pendapatan)", q_low) and rent:
         return {"target": "min_income", "Monthly_Rent": float(rent), "Deposit_IDR": float(dep) if dep is not None else float(round(float(rent) * 0.5)), "region": region, "Room_Type": str(room_type)}
-    if re.search(r"(?:deposit|depo)\s*(?:minimal|min)|minimal\s+(?:deposit|depo)", q_low) and inc and rent:
+    if re.search(r"(?:deposit|depo|agunan|cadangan)\s*(?:minimal|min)|minimal\s+(?:deposit|depo|agunan|cadangan)", q_low) and inc and rent:
         return {"target": "min_deposit", "Income_Est": float(inc), "Monthly_Rent": float(rent), "region": region, "Room_Type": str(room_type)}
     return None
 
@@ -2310,6 +2314,25 @@ def _grounded_project_llm_reply(
                 "Input apa saja yang dipakai model (42 fitur)?",
                 "Bagaimana cara menurunkan skor risiko saya?",
                 "Apa bedanya hijau, kuning, dan merah?",
+            ],
+        ),
+        (
+            "multi_domain_generalization",
+            [
+                ("iuran", 4), ("spp", 4), ("ipl", 4), ("bpjs", 4),
+                ("utang", 4), ("hutang", 4), ("cicilan", 4), ("angsuran", 4),
+                ("paylater", 4), ("kredit", 3), ("pinjaman", 3), ("dsr", 4), ("multi domain", 4),
+            ],
+            lambda: (
+                "Ya! Selain sewa kost, engine AI KostKu juga mendukung **Mode Multi-Domain** untuk memprediksi risiko gagal bayar **Iuran Rutin (SPP / IPL / BPJS)** maupun **Cicilan / Utang Mikro & PayLater**:\n"
+                "- **Mengapa Valid Secara Ilmiah:** Model utama memang dijangkarkan ke **30.000 data kredit riil UCI Default Credit Card Clients** (*Yeh & Lien, 2009*), sehingga struktur *Debt Service Ratio* (DSR = kewajiban/pendapatan), sisa kas bebas (*Discretionary Cash*), riwayat telat (`Late_History_Count`), dan `Days_Past_Due` identik dengan risiko gagal bayar cicilan/iuran.\n"
+                "- **Cara Pakai di Dashboard:** Di panel `FILL MANUAL · UTAMA`, pilih tombol **Iuran Rutin (SPP/IPL/BPJS)** atau **Cicilan / Utang Mikro** — beban listrik & perangkat kamar otomatis dinolkan (`0`) dan indikator **DSR (ideal ≤ 35%)** aktif otomatis.\n"
+                "- **Coba di Chat:** Ketik langsung `\"Berapa cicilan maksimal biar gaji 5jt aman?\"` atau `\"Kalau gaji 4jt cicilan 1,5jt tanpa agunan aman gak?\"`."
+            ),
+            [
+                "Berapa cicilan maksimal biar gaji 5jt aman?",
+                "Kalau gaji 4jt iuran 800rb aman gak?",
+                "Kenapa pakai Hierarchy ML?",
             ],
         ),
         (
