@@ -463,11 +463,24 @@ def build_pdf() -> None:
     )
     sla_rows = [
         ["Kategori 3-Tier SLA", "Ambang Probabilitas", "Strategi Bisnis & Tindakan Preskriptif KostKu"],
-        ["Tier 1 · Aman (Hijau)", "P < 0,18 (< 18%)", "Arus kas & kedisiplinan bayar sehat; pertahankan relasi reguler & program loyalitas perpanjangan sewa."],
-        ["Tier 2 · Waspada (Kuning)", "0,18 <= P < 0,80", "Intervensi preventif ramah: tindak lanjuti keluhan kamar, audit konsumsi kWh AC/elektronik, kirim pengingat H-3 sebelum dunning, dan tawarkan skema split-payment."],
-        ["Tier 3 · Kritis (Merah)", "P >= 0,80 (>= 80%)", "Presisi terkalibrasi 90,07% (minim salah tuduh): aktifkan penagihan prioritas, kunci kontrak/deposit penuh sebelum perpanjangan, dan eskalasi manajemen risiko skip."],
+        ["Tier 1 · Aman (Hijau)", "P < 0,38 (< 38%)", "Arus kas & kedisiplinan bayar sehat; pertahankan relasi reguler & program loyalitas perpanjangan sewa."],
+        ["Tier 2 · Waspada (Kuning)", "0,38 <= P < 0,805", "Intervensi preventif ramah: tindak lanjuti keluhan kamar, audit konsumsi kWh AC/elektronik, kirim pengingat H-3 sebelum dunning, dan tawarkan skema split-payment."],
+        ["Tier 3 · Kritis (Merah)", "P >= 0,805 (>= 80,5%)", "Presisi terkalibrasi 93,64% (minim salah tuduh): aktifkan penagihan prioritas, kunci kontrak/deposit penuh sebelum perpanjangan, dan eskalasi manajemen risiko skip."],
     ]
     story.append(_styled_table(sla_rows, [page_w * 0.22, page_w * 0.17, page_w * 0.61]))
+    story.append(Spacer(1, 5))
+
+    story.append(Paragraph("1.4 Matriks Pemetaan Rubrik CRISP-DM (6 Fase -&gt; Kode -&gt; Bukti Terverifikasi)", style_h3))
+    crispdm_rows = [
+        ["Fase CRISP-DM", "Implementasi Berkas / Modul", "Bukti & Luaran Terverifikasi"],
+        ["1. Business Understanding", "3-Tier SLA, Multi-Domain (Kost/Iuran/Utang DSR) & Cost-Benefit Elkan (2001)", "Presisi Tier 3 93,64%, saving optimal tau* pada ThresholdCostBenefitCard.tsx."],
+        ["2. Data Understanding", "fetch_real_sources.py, generate_dataset.py, K-Means (k=4) + PCA 2D", "1M baris (41,07% default), 30k UCI Credit, 2.713 ledger, K-Means Silhouette 0,1778."],
+        ["3. Data Preparation", "ml_pipeline.py (SimpleImputer, StandardScaler, OHE, anti-leakage fit_scope=X_train)", "42 input -> 61 engineered features, zero leakage (scaler fit pada 800k train)."],
+        ["4. Modeling", "ml_pipeline.py (3-Fold OOF XGBoost Env/Fin -> Meta-RF + Platt + LightGBM/HGB)", "8 benchmark model, monotonic constraints, distilasi 85+30 Tiny-GBDT trees."],
+        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 59/59 automated tests PASS, 7/7 Edge parity."],
+        ["6. Deployment", "api_server.py (api-ml.riuph.me), DataMiningDashboard.tsx (riuph.me/datamining)", "Cloudflare Pages + systemd tunnel (HTTP 200, p50 371,1 ms / p95 603,6 ms)."],
+    ]
+    story.append(_styled_table(crispdm_rows, [page_w * 0.21, page_w * 0.40, page_w * 0.39], font_size=6.8))
     story.append(Spacer(1, 5))
 
     story.append(Paragraph("1.3 Kajian Penelitian Terdahulu (Dukungan Riset Internasional &amp; Nasional)", style_h3))
@@ -593,9 +606,52 @@ def build_pdf() -> None:
             )
             story.append(Spacer(1, 4))
 
+    story.append(Paragraph("2.4 Spesifikasi Hyperparameter &amp; Reproduksibilitas (Seed = 42)", style_h3))
+    hp_rows = [
+        ["Algoritma / Komponen", "Konfigurasi Hyperparameter Terverifikasi"],
+        ["Level-1 XGBoost Env & Fin", "3-Fold Out-of-Fold, random_state=42, monotonic_constraints aktif pada fitur risiko finansial/makro, bobot gabungan w_env=0,20 & w_fin=0,80."],
+        ["Level-3 Meta-RF & Platt", "RandomForestClassifier (6 meta-fitur OOF + interaksi & gap pakar) -> CalibratedClassifierCV / Platt Sigmoid, tau_warn=0,38 & tau_crit=0,805."],
+        ["Cold-Start Fallback", "Platt Monotonic XGBoost (31 fitur non-DB KostKu), threshold=0,62 (ROC-AUC 0,8269, Precision 84,53%)."],
+        ["LightGBM & HistGradientBoosting", "LGBMClassifier (n_estimators=140, max_depth=6, lr=0,06, seed=42) & HistGradientBoostingClassifier (max_iter=140, max_depth=6, lr=0,06, seed=42)."],
+        ["Baseline (RF, CART, LR)", "Flat RF (n_estimators=100, max_depth=10, balanced), CART (max_depth=6, balanced), LogisticRegression (max_iter=1000, balanced)."],
+        ["K-Means & Edge Tiny-GBDT", "KMeans (k=4, random_state=42) + PCA 2D pada 8 fitur likuiditas; Edge Tiny-GBDT 85 tree depth-5 (Full-DB) + 30 tree depth-4 (Cold-Start)."],
+    ]
+    story.append(_styled_table(hp_rows, [page_w * 0.28, page_w * 0.72], font_size=6.9))
+    story.append(Spacer(1, 4))
+
     # BAB III: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
     story.append(PageBreak())
     story.append(Paragraph("BAB III<br/>KAMUS FITUR (42 INPUT MODEL), REGULASI PLN/DUNNING &amp; 17 WILAYAH UMK", style_h2))
+    ns_feats = (art.get("normalization_stats") or {}).get("features") or []
+    if ns_feats:
+        story.append(Paragraph("3.0 Statistik Deskriptif Fitur Numerik Utama (Fit pada X_train 800.000 Baris) &amp; Penanganan Data", style_h3))
+        story.append(
+            Paragraph(
+                f"Seluruh statistik dihitung ketat pada <i>X_train</i> (800.000 baris, nol kebocoran holdout). Nilai kosong ditangani via <i>SimpleImputer</i> (median numerik / modus kategorikal), keseimbangan kelas terjaga pada rasio <b>{ds['default_rate_pct']}% nunggak ({ds['default_count']:,}) vs {round(100 - ds['default_rate_pct'], 2)}% aman ({ds['safe_count']:,})</b>, dan skala dinormalisasi menggunakan <i>StandardScaler (Z-Score)</i>:",
+                style_body,
+            )
+        )
+        key_order = [
+            "Income_Est", "Monthly_Rent", "Deposit_IDR", "Bill_to_Income_Ratio",
+            "Discretionary_Cash", "Late_History_Count", "Days_Past_Due",
+            "SmartLock_Access_Count", "Monthly_Kwh_Estimate", "USD_IDR_Rate",
+            "Rice_Price_IDR", "Inflation_CPI_Pct",
+        ]
+        feat_map = {f["key"]: f for f in ns_feats}
+        desc_rows = [["Fitur Numerik Kunci", "Mean", "Std Dev", "Min", "Median", "Max"]]
+        for fk in key_order:
+            f = feat_map.get(fk)
+            if f:
+                desc_rows.append([
+                    fk,
+                    f"{f['mean']:,.2f}",
+                    f"{f['std']:,.2f}",
+                    f"{f['min']:,.2f}",
+                    f"{f['median']:,.2f}",
+                    f"{f['max']:,.2f}",
+                ])
+        story.append(_styled_table(desc_rows, [page_w * 0.28, page_w * 0.15, page_w * 0.15, page_w * 0.14, page_w * 0.14, page_w * 0.14], align_right_cols=(1, 2, 3, 4, 5), font_size=6.8))
+        story.append(Spacer(1, 4))
     story.append(Paragraph("3.1 Kamus Atribut Input (42 Kolom: 36 Kanonik + 6 Extended) & Fitur Engineered", style_h3))
     dict_rows = [
         ["Domain Fitur", "Atribut Input Model (42 Kolom)", "Fitur Turunan / Engineering Kunci & Peran Domain"],
@@ -831,7 +887,7 @@ def build_pdf() -> None:
         KeepTogether(
             [
                 _fit_image(CHARTS_DIR / "ablation_and_benchmarks.png", page_w),
-                Paragraph("Gambar 3. Kenaikan AUC pada Ablation Study (Stage 0 -> Stage 3) dan perbandingan 6 model benchmark.", style_caption),
+                Paragraph("Gambar 3. Kenaikan AUC pada Ablation Study (Stage 0 -> Stage 3) dan perbandingan model benchmark.", style_caption),
             ]
         )
     )
@@ -893,7 +949,7 @@ def build_pdf() -> None:
         KeepTogether(
             [
                 Paragraph(
-                    f"6.2 Backtest Out-of-Sample DB KostKu ({bt['labeled_rows']} rekaman berlabel · Full-DB ROC-AUC = 1,00 · Precision 100% di warn 0,18 & crit 0,80 · FP = 0):",
+                    f"6.2 Backtest Out-of-Sample DB KostKu ({bt['labeled_rows']} rekaman berlabel · Full-DB ROC-AUC = 1,00 · Precision 100% di warn 0,38 &amp; crit 0,805 · FP = 0):",
                     style_h3,
                 ),
                 _styled_table(bt_rows, [page_w * 0.14, page_w * 0.25, page_w * 0.13, page_w * 0.12, page_w * 0.12, page_w * 0.10, page_w * 0.14], align_right_cols=(3, 4, 5, 6)),

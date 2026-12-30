@@ -1,0 +1,416 @@
+{
+  "schema_version": "1.0",
+  "project_identity": {
+    "title": "Prediksi Risiko Tunggakan Pembayaran Sewa Kost & Multi-Domain (Kost, Iuran, Cicilan/Utang)",
+    "author": "Oscar Herdian Wijaya",
+    "nim": "A11.2025.16309",
+    "class_group": "A11.4514",
+    "lecturer": "Junta Zeniarja, M.Kom",
+    "institution": "Program Studi S1 Teknik Informatika, Fakultas Ilmu Komputer, Universitas Dian Nuswantoro (UDINUS) Semarang",
+    "live_web_url": "https://riuph.me/datamining",
+    "live_api_url": "https://api-ml.riuph.me",
+    "github_repos": [
+      "https://github.com/renartacayle/riuph-web",
+      "https://github.com/renartacayle/uts_penambangan_data_kostku"
+    ]
+  },
+  "crisp_dm_traceability": {
+    "1_business_understanding": "3-Tier SLA (Hijau < 0.38, Kuning 0.38-0.805, Merah >= 0.805), Multi-Domain (Kost/Iuran/Utang DSR), Cost-Benefit Elkan (2001)",
+    "2_data_understanding": "1,000,000 rows (41.07% default), 30,000 UCI Credit Default, 2,713 ledger records, K-Means k=4 (Silhouette 0.1778)",
+    "3_data_preparation": "SimpleImputer (median/mode), StandardScaler Z-score fit strictly on 800k X_train, OHE, 42 inputs -> 61 engineered features",
+    "4_modeling": "Hierarchical 3-Level OOF XGBoost (Env 0.20 + Fin 0.80) -> Meta-RF + Platt Sigmoid + 85/30 Tiny-GBDT Edge + LightGBM/HistGradientBoosting",
+    "5_evaluation": "ROC-AUC 0.9489, Precision 93.64%, ECE 0.0249, 59/59 automated tests PASS, 7/7 Edge parity",
+    "6_deployment": "Cloudflare Pages (riuph.me/datamining) + Python Flask systemd tunnel (api-ml.riuph.me)"
+  },
+  "dataset_summary": {
+    "total_rows": 1000000,
+    "train_rows": 800000,
+    "holdout_rows": 200000,
+    "default_rate_pct": 41.07,
+    "safe_count": 589347,
+    "default_count": 410653,
+    "kostku_db_labeled_rows": 5
+  },
+  "primary_model": {
+    "architecture": "Hierarchical Level Voting (XGBoost Domain Experts -> Soft-Voting -> Random Forest)",
+    "calibrated_threshold": 0.805,
+    "warning_threshold": 0.38,
+    "w_env": 0.2,
+    "w_fin": 0.8,
+    "metrics": {
+      "threshold": 0.805,
+      "tn": 113821,
+      "fp": 4048,
+      "fn": 22555,
+      "tp": 59576,
+      "accuracy": 0.867,
+      "balanced_accuracy": 0.8455,
+      "precision": 0.9364,
+      "recall": 0.7254,
+      "f1_score": 0.8175,
+      "roc_auc": 0.9489,
+      "pr_auc": 0.9386,
+      "brier_score": 0.0882
+    }
+  },
+  "benchmarks_8_models": [
+    {
+      "name": "Hierarchical XGBoost -> RF (Utama · 36 Fitur DB)",
+      "is_primary": true,
+      "threshold": 0.805,
+      "tn": 113821,
+      "fp": 4048,
+      "fn": 22555,
+      "tp": 59576,
+      "accuracy": 0.867,
+      "balanced_accuracy": 0.8455,
+      "precision": 0.9364,
+      "recall": 0.7254,
+      "f1_score": 0.8175,
+      "roc_auc": 0.9489,
+      "pr_auc": 0.9386,
+      "brier_score": 0.0882
+    },
+    {
+      "name": "Fallback Macro & Affordability Only (0 Data KostKu)",
+      "is_primary": false,
+      "is_cold_start_fallback": true,
+      "threshold": 0.62,
+      "tn": 109486,
+      "fp": 8383,
+      "fn": 36334,
+      "tp": 45797,
+      "accuracy": 0.7764,
+      "balanced_accuracy": 0.7432,
+      "precision": 0.8453,
+      "recall": 0.5576,
+      "f1_score": 0.6719,
+      "roc_auc": 0.8269,
+      "pr_auc": 0.8181,
+      "brier_score": 0.1569
+    },
+    {
+      "name": "Flat Random Forest (Proposal Awal)",
+      "is_primary": false,
+      "threshold": 0.5,
+      "tn": 100107,
+      "fp": 17762,
+      "fn": 13320,
+      "tp": 68811,
+      "accuracy": 0.8446,
+      "balanced_accuracy": 0.8436,
+      "precision": 0.7948,
+      "recall": 0.8378,
+      "f1_score": 0.8158,
+      "roc_auc": 0.9223,
+      "pr_auc": 0.8976,
+      "brier_score": 0.1197
+    },
+    {
+      "name": "XGBoost Single-Stage",
+      "is_primary": false,
+      "threshold": 0.5,
+      "tn": 108314,
+      "fp": 9555,
+      "fn": 15749,
+      "tp": 66382,
+      "accuracy": 0.8735,
+      "balanced_accuracy": 0.8636,
+      "precision": 0.8742,
+      "recall": 0.8082,
+      "f1_score": 0.8399,
+      "roc_auc": 0.9443,
+      "pr_auc": 0.9307,
+      "brier_score": 0.0941
+    },
+    {
+      "name": "HistGradientBoosting (Scikit-learn)",
+      "is_primary": false,
+      "threshold": 0.5,
+      "tn": 108305,
+      "fp": 9564,
+      "fn": 13750,
+      "tp": 68381,
+      "accuracy": 0.8834,
+      "balanced_accuracy": 0.8757,
+      "precision": 0.8773,
+      "recall": 0.8326,
+      "f1_score": 0.8544,
+      "roc_auc": 0.9518,
+      "pr_auc": 0.9408,
+      "brier_score": 0.0848
+    },
+    {
+      "name": "LightGBM Single-Stage",
+      "is_primary": false,
+      "threshold": 0.5,
+      "tn": 108261,
+      "fp": 9608,
+      "fn": 13691,
+      "tp": 68440,
+      "accuracy": 0.8835,
+      "balanced_accuracy": 0.8759,
+      "precision": 0.8769,
+      "recall": 0.8333,
+      "f1_score": 0.8545,
+      "roc_auc": 0.9517,
+      "pr_auc": 0.9406,
+      "brier_score": 0.0849
+    },
+    {
+      "name": "Decision Tree (CART)",
+      "is_primary": false,
+      "threshold": 0.5,
+      "tn": 98785,
+      "fp": 19084,
+      "fn": 15833,
+      "tp": 66298,
+      "accuracy": 0.8254,
+      "balanced_accuracy": 0.8227,
+      "precision": 0.7765,
+      "recall": 0.8072,
+      "f1_score": 0.7916,
+      "roc_auc": 0.9038,
+      "pr_auc": 0.8752,
+      "brier_score": 0.1229
+    },
+    {
+      "name": "Logistic Regression (Balanced)",
+      "is_primary": false,
+      "threshold": 0.5,
+      "tn": 98026,
+      "fp": 19843,
+      "fn": 14457,
+      "tp": 67674,
+      "accuracy": 0.8285,
+      "balanced_accuracy": 0.8278,
+      "precision": 0.7733,
+      "recall": 0.824,
+      "f1_score": 0.7978,
+      "roc_auc": 0.9096,
+      "pr_auc": 0.8888,
+      "brier_score": 0.1203
+    }
+  ],
+  "calibration_ece": {
+    "holdout_rows": 200000,
+    "ece": 0.0249,
+    "mce": 0.1039,
+    "brier_score": 0.0882,
+    "bins": [
+      {
+        "bin_label": "0-10%",
+        "count": 87878,
+        "mean_predicted_prob": 0.0523,
+        "empirical_default_rate": 0.0437
+      },
+      {
+        "bin_label": "10-20%",
+        "count": 13811,
+        "mean_predicted_prob": 0.1429,
+        "empirical_default_rate": 0.2167
+      },
+      {
+        "bin_label": "20-30%",
+        "count": 10725,
+        "mean_predicted_prob": 0.2396,
+        "empirical_default_rate": 0.31
+      },
+      {
+        "bin_label": "30-40%",
+        "count": 5492,
+        "mean_predicted_prob": 0.3502,
+        "empirical_default_rate": 0.38
+      },
+      {
+        "bin_label": "40-50%",
+        "count": 4598,
+        "mean_predicted_prob": 0.4451,
+        "empirical_default_rate": 0.4456
+      },
+      {
+        "bin_label": "50-60%",
+        "count": 4092,
+        "mean_predicted_prob": 0.5491,
+        "empirical_default_rate": 0.5257
+      },
+      {
+        "bin_label": "60-70%",
+        "count": 4152,
+        "mean_predicted_prob": 0.6498,
+        "empirical_default_rate": 0.5869
+      },
+      {
+        "bin_label": "70-80%",
+        "count": 5319,
+        "mean_predicted_prob": 0.7525,
+        "empirical_default_rate": 0.6486
+      },
+      {
+        "bin_label": "80-90%",
+        "count": 9194,
+        "mean_predicted_prob": 0.8563,
+        "empirical_default_rate": 0.7622
+      },
+      {
+        "bin_label": "90-100%",
+        "count": 54739,
+        "mean_predicted_prob": 0.9553,
+        "empirical_default_rate": 0.9644
+      }
+    ],
+    "tier_calibration": [
+      {
+        "tier": "Tier 1 · Aman (Hijau)",
+        "count": 116959,
+        "share_pct": 58.48,
+        "mean_predicted_pct": 9.14,
+        "empirical_default_pct": 10.13
+      },
+      {
+        "tier": "Tier 2 · Waspada (Kuning)",
+        "count": 19417,
+        "share_pct": 9.71,
+        "mean_predicted_pct": 59.8,
+        "empirical_default_pct": 55.16
+      },
+      {
+        "tier": "Tier 3 · Kritis (Merah)",
+        "count": 63624,
+        "share_pct": 31.81,
+        "mean_predicted_pct": 94.17,
+        "empirical_default_pct": 93.64
+      }
+    ]
+  },
+  "kmeans_clusters": {
+    "silhouette_score": 0.1778,
+    "clusters": [
+      {
+        "cluster_id": 0,
+        "label": "C0 · Likuiditas Kuat & Disiplin",
+        "count": 523,
+        "share_pct": 17.43,
+        "default_rate_pct": 7.65,
+        "avg_income_idr": 6334369,
+        "avg_rent_idr": 999331,
+        "avg_bill_to_income": 0.166,
+        "avg_discretionary_cash_idr": 3222957,
+        "avg_dpd": 4.18,
+        "avg_late_history": 0.86,
+        "centroid_pca": [
+          -0.392,
+          2.063
+        ]
+      },
+      {
+        "cluster_id": 1,
+        "label": "C1 · Moderat / Pengguna AC Stabil",
+        "count": 1055,
+        "share_pct": 35.17,
+        "default_rate_pct": 26.54,
+        "avg_income_idr": 2580481,
+        "avg_rent_idr": 1043934,
+        "avg_bill_to_income": 0.491,
+        "avg_discretionary_cash_idr": -185654,
+        "avg_dpd": 2.75,
+        "avg_late_history": 0.51,
+        "centroid_pca": [
+          -0.851,
+          -0.379
+        ]
+      },
+      {
+        "cluster_id": 2,
+        "label": "C2 · Tekanan Kas & Margin Tipis",
+        "count": 771,
+        "share_pct": 25.7,
+        "default_rate_pct": 51.1,
+        "avg_income_idr": 3155509,
+        "avg_rent_idr": 1585603,
+        "avg_bill_to_income": 0.684,
+        "avg_discretionary_cash_idr": -516330,
+        "avg_dpd": 3.67,
+        "avg_late_history": 0.69,
+        "centroid_pca": [
+          -0.456,
+          -0.791
+        ]
+      },
+      {
+        "cluster_id": 3,
+        "label": "C3 · Risiko Tinggi (Defisit / Telat)",
+        "count": 651,
+        "share_pct": 21.7,
+        "default_rate_pct": 79.26,
+        "avg_income_idr": 3183336,
+        "avg_rent_idr": 1245929,
+        "avg_bill_to_income": 0.513,
+        "avg_discretionary_cash_idr": 16296,
+        "avg_dpd": 11.76,
+        "avg_late_history": 3.21,
+        "centroid_pca": [
+          2.234,
+          -0.105
+        ]
+      }
+    ]
+  },
+  "xai_and_multidomain": {
+    "xai_panels": [
+      "Seandainya (Counterfactual)",
+      "25 Kasus Serupa (K-NN)",
+      "Aturan Pohon Sering Dilewati",
+      "Periksa Silang Shapley",
+      "Macro Shock Stress-Test",
+      "Kurva Sensitivitas ICE/PDP",
+      "Unduh HTML & Ringkasan WA"
+    ],
+    "cost_sensitive": "ThresholdCostBenefitCard (Elkan 2001)",
+    "multidomain_modes": [
+      "Sewa Kost (KostKu)",
+      "Iuran Rutin (SPP/IPL/BPJS)",
+      "Cicilan / Utang Mikro (DSR <= 35%)"
+    ],
+    "assistant": "Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver + Terapkan ke Form + Mode Sidang UAS 5-Langkah)"
+  },
+  "automated_tests_59_of_59": {
+    "python_backend": {
+      "test_api_security.py": "4/4 PASS",
+      "test_chat_assistant.py": "13/13 PASS",
+      "test_maps_and_regions.py": "4/4 PASS"
+    },
+    "typescript_edge_frontend": {
+      "suites": 12,
+      "tests": "38/38 PASS",
+      "tsc_errors": 0
+    }
+  },
+  "live_production_benchmarks": {
+    "api_predict_15x": {
+      "ok": "15/15",
+      "p50_ms": 371.1,
+      "p95_ms": 603.6
+    },
+    "api_chat_counterfactual_15x": {
+      "ok": "15/15",
+      "p50_ms": 1778.5,
+      "p95_ms": 1936.1
+    }
+  },
+  "supporting_international_papers": [
+    "Wolpert (1992) Stacked Generalization - Neural Networks",
+    "Breiman (2001) Random Forests - Machine Learning",
+    "Elkan (2001) The Foundations of Cost-Sensitive Learning - IJCAI",
+    "Yeh & Lien (2009) Credit Card Default - Expert Systems with Applications",
+    "Lessmann et al. (2015) Credit Scoring Benchmark - EJOR",
+    "Chen & Guestrin (2016) XGBoost - ACM KDD",
+    "Ke et al. (2017) LightGBM - NIPS",
+    "Lundberg & Lee (2017) SHAP - NIPS",
+    "Guo et al. (2017) Calibration & ECE - ICML",
+    "Wachter et al. (2018) Counterfactual Explanations - Harvard JLT",
+    "Berg et al. (2020) Digital Footprints Credit Scoring - Review of Financial Studies",
+    "Bussmann et al. (2021) Explainable ML in Credit Risk - Computational Economics",
+    "Grinsztajn et al. (2022) Tree Models vs Deep Learning on Tabular Data - NeurIPS"
+  ]
+}
