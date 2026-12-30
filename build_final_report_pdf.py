@@ -15,6 +15,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (
     Image,
     KeepTogether,
+    PageBreak,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -25,41 +26,48 @@ from reportlab.platypus import (
 BASE_DIR = Path(__file__).resolve().parent
 ARTIFACTS_PATH = BASE_DIR / "model_artifacts.json"
 CHARTS_DIR = BASE_DIR / "report_charts"
-OUTPUT_PDF = BASE_DIR / "PROPOSAL_UTS_PENAMBANGAN_DATA_A11_KOSTKU.pdf"
+LOGO_UDINUS = CHARTS_DIR / "logo_dinus_new.png"
+OUTPUT_PDF = BASE_DIR / "LAPORAN_UAS_PENAMBANGAN_DATA_A11_KOSTKU.pdf"
 ARTIFACT_PDF = Path(
     "/home/rena/.gemini/antigravity/brain/8090b981-64b6-4157-b388-69fa3cfe18aa/"
-    "PROPOSAL_UTS_PENAMBANGAN_DATA_A11_KOSTKU.pdf"
+    "LAPORAN_UAS_PENAMBANGAN_DATA_A11_KOSTKU.pdf"
 )
+
+
+def _draw_cover_only(canvas: Any, doc: Any) -> None:
+    """Cover page intentionally has no running header, footer, or page number."""
+    return
 
 
 def _draw_footer(canvas: Any, doc: Any) -> None:
     canvas.saveState()
-    canvas.setStrokeColor(colors.HexColor("#CBD5E1"))
+    canvas.setStrokeColor(colors.HexColor("#94A3B8"))
     canvas.setLineWidth(0.5)
-    canvas.line(15 * mm, 13 * mm, A4[0] - 15 * mm, 13 * mm)
-    canvas.setFont("Helvetica", 7.5)
-    canvas.setFillColor(colors.HexColor("#475569"))
+    canvas.line(40 * mm, 18 * mm, A4[0] - 30 * mm, 18 * mm)
+    canvas.setFont("Times-Roman", 8.5)
+    canvas.setFillColor(colors.HexColor("#334155"))
     canvas.drawString(
-        15 * mm,
-        9 * mm,
-        "Universitas Dian Nuswantoro (UDINUS) · KostKu Default Risk Pipeline (1.000.000 Baris · 32/32 Test PASS)",
+        40 * mm,
+        13 * mm,
+        "Laporan UAS Penambangan Data · Oscar Herdian Wijaya (A11.2025.16309) · FIK UDINUS",
     )
-    canvas.drawRightString(A4[0] - 15 * mm, 9 * mm, f"Halaman {doc.page}")
+    canvas.setFont("Times-Roman", 9.0)
+    canvas.drawRightString(A4[0] - 30 * mm, 13 * mm, f"Halaman {max(1, doc.page - 1)}")
     canvas.restoreState()
 
 
 def _styled_table(
     rows: List[List[Any]],
     col_widths: List[float],
-    header_bg: str = "#0F172A",
+    header_bg: str = "#0B2545",
     zebra_bg: str = "#F8FAFC",
     align_right_cols: tuple[int, ...] = (),
-    font_size: float = 7.2,
+    font_size: float = 7.0,
 ) -> Table:
-    leading = font_size + 2.1
+    leading = font_size + 2.2
     cell_style = ParagraphStyle(
         f"TblCell_{font_size}",
-        fontName="Helvetica",
+        fontName="Times-Roman",
         fontSize=font_size,
         leading=leading,
         textColor=colors.HexColor("#0F172A"),
@@ -71,7 +79,7 @@ def _styled_table(
     )
     head_style = ParagraphStyle(
         f"TblHead_{font_size}",
-        fontName="Helvetica-Bold",
+        fontName="Times-Bold",
         fontSize=font_size + 0.2,
         leading=leading,
         textColor=colors.white,
@@ -113,13 +121,18 @@ def _styled_table(
     return tbl
 
 
-def _fit_image(img_path: Path, max_width: float) -> Image:
+def _fit_image(img_path: Path, max_width: float, max_height: float = 165 * mm) -> Image:
     from PIL import Image as PILImage
 
     with PILImage.open(img_path) as im:
         w, h = im.size
     ratio = h / float(w)
-    return Image(str(img_path), width=max_width, height=max_width * ratio)
+    target_w = max_width
+    target_h = target_w * ratio
+    if target_h > max_height:
+        target_h = max_height
+        target_w = target_h / ratio
+    return Image(str(img_path), width=target_w, height=target_h)
 
 
 def build_pdf() -> None:
@@ -127,109 +140,156 @@ def build_pdf() -> None:
         art = json.load(f)
 
     styles = getSampleStyleSheet()
-    style_univ = ParagraphStyle(
-        "UnivHeader",
+    style_cover_top = ParagraphStyle(
+        "CoverTop",
         parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=12,
-        leading=15,
+        fontName="Times-Bold",
+        fontSize=13.0,
+        leading=17.5,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#0B2545"),
+    )
+    style_cover_title = ParagraphStyle(
+        "CoverTitle",
+        parent=styles["Normal"],
+        fontName="Times-Bold",
+        fontSize=13.5,
+        leading=18.5,
         alignment=TA_CENTER,
         textColor=colors.HexColor("#0F172A"),
     )
-    style_sub = ParagraphStyle(
-        "UnivSub",
+    style_cover_sub = ParagraphStyle(
+        "CoverSub",
         parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=8.5,
-        leading=12,
-        alignment=TA_CENTER,
-        textColor=colors.HexColor("#475569"),
-    )
-    style_title = ParagraphStyle(
-        "DocTitle",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
+        fontName="Times-Roman",
         fontSize=11.0,
-        leading=14.5,
+        leading=15.5,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#1E293B"),
+    )
+    style_cover_author = ParagraphStyle(
+        "CoverAuthor",
+        parent=styles["Normal"],
+        fontName="Times-Roman",
+        fontSize=11.5,
+        leading=16.5,
         alignment=TA_CENTER,
         textColor=colors.HexColor("#0F172A"),
-        spaceBefore=5,
-        spaceAfter=6,
+    )
+    style_cover_inst = ParagraphStyle(
+        "CoverInst",
+        parent=styles["Normal"],
+        fontName="Times-Bold",
+        fontSize=12.0,
+        leading=16.5,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#0B2545"),
     )
     style_h2 = ParagraphStyle(
         "SectionH2",
         parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=9.6,
-        leading=12.6,
-        textColor=colors.white,
-        backColor=colors.HexColor("#0F172A"),
-        borderPadding=(4, 6, 4, 6),
-        spaceBefore=9,
-        spaceAfter=5,
+        fontName="Times-Bold",
+        fontSize=12.5,
+        leading=16.5,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#0B2545"),
+        spaceBefore=4,
+        spaceAfter=10,
         keepWithNext=True,
     )
     style_h3 = ParagraphStyle(
         "SubH3",
         parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=8.7,
-        leading=11.3,
-        textColor=colors.HexColor("#1E3A8A"),
-        spaceBefore=5.5,
-        spaceAfter=2.5,
+        fontName="Times-Bold",
+        fontSize=11.0,
+        leading=14.5,
+        textColor=colors.HexColor("#0B2545"),
+        spaceBefore=8,
+        spaceAfter=3.5,
         keepWithNext=True,
     )
     style_body = ParagraphStyle(
         "Body",
         parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=8.2,
-        leading=11.8,
+        fontName="Times-Roman",
+        fontSize=10.5,
+        leading=14.8,
         alignment=TA_JUSTIFY,
-        textColor=colors.HexColor("#1E293B"),
-        spaceAfter=4.0,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=6.0,
     )
     style_ref = ParagraphStyle(
         "RefItem",
         parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=7.2,
-        leading=9.4,
-        textColor=colors.HexColor("#1E293B"),
-        leftIndent=12,
-        firstLineIndent=-12,
-        spaceAfter=1.2,
+        fontName="Times-Roman",
+        fontSize=9.0,
+        leading=12.2,
+        alignment=TA_JUSTIFY,
+        textColor=colors.HexColor("#0F172A"),
+        leftIndent=14,
+        firstLineIndent=-14,
+        spaceAfter=3.0,
     )
     style_caption = ParagraphStyle(
         "Caption",
         parent=styles["Normal"],
-        fontName="Helvetica-Oblique",
-        fontSize=7.4,
-        leading=9.8,
+        fontName="Times-Italic",
+        fontSize=8.5,
+        leading=11.2,
         alignment=TA_CENTER,
-        textColor=colors.HexColor("#475569"),
-        spaceBefore=2.5,
-        spaceAfter=5.5,
+        textColor=colors.HexColor("#334155"),
+        spaceBefore=3.0,
+        spaceAfter=7.0,
     )
 
-    page_w = A4[0] - 30 * mm
+    page_w = A4[0] - 70 * mm  # Margin kiri 4 cm + kanan 3 cm = 140 mm printable width
     story: List[Any] = []
 
-    # Cover / Header
-    story.append(Paragraph("UNIVERSITAS DIAN NUSWANTORO (UDINUS) · FAKULTAS ILMU KOMPUTER", style_univ))
-    story.append(
-        Paragraph(
-            "Laporan Lengkap Penelitian, Arsitektur AI, Implementasi Produksi & Hasil Pengujian Penambangan Data · Live: riuph.me/datamining",
-            style_sub,
-        )
-    )
+    # HALAMAN 1: SAMPUL RESMI FIK UDINUS (COVER DEPAN)
+    story.append(Paragraph("LAPORAN PROYEK AKHIR<br/>UJIAN AKHIR SEMESTER (UAS)", style_cover_top))
+    story.append(Spacer(1, 9 * mm))
     story.append(
         Paragraph(
             "PREDIKSI RISIKO TUNGGAKAN PEMBAYARAN SEWA KOST MENGGUNAKAN HIERARCHICAL XGBOOST-RF, CALIBRATED TINY-GBDT EDGE SURROGATE, DAN TELEMETRI MAKRO-PANGAN INDONESIA",
-            style_title,
+            style_cover_title,
         )
     )
+    story.append(Spacer(1, 7 * mm))
+    story.append(
+        Paragraph(
+            "Laporan ini disusun guna memenuhi salah satu syarat evaluasi Ujian Akhir Semester (UAS)<br/>Mata Kuliah Penambangan Data (<i>Data Mining</i>)",
+            style_cover_sub,
+        )
+    )
+    story.append(Spacer(1, 9 * mm))
+    if LOGO_UDINUS.exists():
+        logo_img = _fit_image(LOGO_UDINUS, 52 * mm, 30 * mm)
+        logo_img.hAlign = "CENTER"
+        story.append(logo_img)
+    story.append(Spacer(1, 9 * mm))
+    story.append(
+        Paragraph(
+            "Disusun Oleh:<br/><br/>"
+            "<b>Oscar Herdian Wijaya</b><br/>"
+            "<b>NIM: A11.2025.16309</b><br/>"
+            "Kelompok / Kelas: A11.4514<br/><br/>"
+            "Dosen Pengampu:<br/>"
+            "<b>Junta Zeniarja, M.Kom</b>",
+            style_cover_author,
+        )
+    )
+    story.append(Spacer(1, 11 * mm))
+    story.append(
+        Paragraph(
+            "PROGRAM STUDI S1 TEKNIK INFORMATIKA<br/>"
+            "FAKULTAS ILMU KOMPUTER<br/>"
+            "UNIVERSITAS DIAN NUSWANTORO<br/>"
+            "SEMARANG<br/>"
+            "2026",
+            style_cover_inst,
+        )
+    )
+    story.append(PageBreak())
 
     ds = art["dataset_stats"]
     pm = art["primary_model"]
@@ -244,22 +304,39 @@ def build_pdf() -> None:
     hist = ep["historical_series_stats"]
     reg = art["regulatory_benchmarks"]
 
+    # HALAMAN 2: ABSTRAK & RINGKASAN EKSEKUTIF
+    story.append(Paragraph("ABSTRAK", style_h2))
+    story.append(
+        Paragraph(
+            "Pengelolaan arus kas rumah kost skala menengah menghadapi risiko keterlambatan pembayaran dan penghuni keluar mendadak (<i>skip risk</i>), sementara penagihan yang tidak tepat sasaran dapat menurunkan retensi penghuni. Penelitian ini membangun sistem peringatan dini risiko gagal bayar sewa kost (<i>KostKu Default Risk Pipeline</i>) berbasis <b>42 fitur</b> yang memadukan data kontrak/dunning internal, perilaku IoT kamar (SmartLock dan konsumsi kWh listrik), serta telemetri makroekonomi-pangan Indonesia secara langsung (kurs USD/IDR, IHSG, inflasi CPI, harga pangan Bapanas RI, cuaca Open-Meteo, tarif listrik Permen ESDM 7/2024, dan UMK/UMP 2026 pada 17 kota). Arsitektur utama menggunakan <b>Hierarchical ML 3-Level</b> (<i>XGBoost Env</i> 0,20 dan <i>XGBoost Fin</i> 0,80 via 3-Fold Out-of-Fold menuju <i>Random Forest Meta-Arbitrator</i> serta kalibrasi <i>Platt Sigmoid</i>) yang didistilasi menjadi <i>Tiny-GBDT Edge Surrogate</i> agar berjalan di browser dengan paritas 7/7 tier terhadap API Python. Pada uji <i>holdout</i> 200.000 baris dari total 1.000.000 baris (terjangkar 30.000 data kredit riil UCI dan 2.251 catatan ledger KostKu), model mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, <b>Brier Score 0,0882</b>, dan <b>ECE 0,0249</b>, mengungguli <i>CART</i>, <i>Logistic Regression</i>, dan <i>Flat Random Forest</i> dalam benchmark 8 algoritma (termasuk <i>LightGBM</i> dan <i>HistGradientBoosting</i>). Sistem dilengkapi klasterisasi <b>K-Means (k=4)</b>, <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, 25 kasus serupa K-NN, aturan pohon, dan periksa silang Shapley), <b>Asisten AI v3 Counterfactual Solver</b>, serta telah lolos <b>59/59 pengujian otomatis</b> dan ter-deploy aktif di <i>https://riuph.me/datamining</i>.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>Kata Kunci:</b> <i>Penambangan Data, Prediksi Tunggakan Sewa, Hierarchical XGBoost-RF, Kalibrasi Probabilitas ECE, Explainable AI (XAI), K-Means Clustering.</i>",
+            style_body,
+        )
+    )
+    story.append(Spacer(1, 6))
+    story.append(Paragraph("Ringkasan Parameter Audit Proyek UAS", style_h3))
+
     meta_rows = [
         ["Parameter Audit", "Hasil Terverifikasi Terbaru"],
         ["Ukuran Dataset & Split", f"{ds['total_rows']:,} baris ({ds['train_rows']:,} latih / {ds['holdout_rows']:,} holdout) · Default Rate {ds['default_rate_pct']}% ({ds['default_count']:,} nunggak / {ds['safe_count']:,} aman)"],
         ["Arsitektur Utama (Full-DB)", f"Hierarchical Level-3: XGBoost Env (w={pm.get('w_env', 0.2):.2f}) + Fin (w={pm.get('w_fin', 0.8):.2f}) -> Soft-Voting -> Meta-RF (6 fitur meta) + Platt Sigmoid"],
-        ["Metrik Utama (Holdout 200k)", f"Precision {pm_m['precision']*100:.2f}% | Recall {pm_m['recall']*100:.2f}% | F1 {pm_m['f1_score']:.4f} | ROC-AUC {pm_m['roc_auc']:.4f} | PR-AUC {pm_m['pr_auc']:.4f} | Brier {pm_m['brier_score']:.4f}"],
+        ["Metrik Utama (Holdout 200k)", f"Precision {pm_m['precision']*100:.2f}% | Recall {pm_m['recall']*100:.2f}% | F1 {pm_m['f1_score']:.4f} | ROC-AUC {pm_m['roc_auc']:.4f} | PR-AUC {pm_m['pr_auc']:.4f} | Brier {pm_m['brier_score']:.4f} | ECE 0,0249"],
         ["Cold-Start Fallback (0 DB)", f"Platt Monotonic XGBoost ({cold['feature_count']} fitur) · AUC {cold_m['roc_auc']:.4f} | Precision {cold_m['precision']*100:.2f}% | Recall {cold_m['recall']*100:.2f}%"],
         ["Distilasi Browser Edge", "85 Tree Depth-5 (Full-DB) + 30 Tree Depth-4 (Cold-Start) · 7/7 (100%) Tier Parity vs Python API"],
         ["Deploy Online & Full Code", "Web Live: https://riuph.me/datamining | API: https://api-ml.riuph.me | GitHub: renartacayle/riuph-web & uts_penambangan_data_kostku"],
-        ["Suites Pengujian Otomatis", "32/32 Automated Tests PASS (4 Python Unit/API + 28 TypeScript/Node across 10 suites, 0 TS errors) · Live E2E HTTP 200 & Auth 401"],
+        ["Suites Pengujian Otomatis", "59/59 Automated Tests PASS (21 Python API/Security/Chat/Maps + 38 TypeScript/Node across 12 suites, 0 TS errors) · Live E2E HTTP 200"],
         ["Sumber Empiris & Ledger", f"30.000 UCI Credit Riil (AUC {uci['hierarchical_metrics']['roc_auc']:.4f}) + {ledger['combined_ledger_records']:,} Ledger KostKu (Rp {ledger['combined_volume_idr']:,}) + {hist['combined_daily_points']:,} Hari Seri 5Y"],
     ]
     story.append(_styled_table(meta_rows, [page_w * 0.28, page_w * 0.72]))
-    story.append(Spacer(1, 4))
+    story.append(PageBreak())
 
-    # BAB 1: IDENTIFIKASI MASALAH, TUJUAN & TARGET PRESKRIPTIF
-    story.append(Paragraph("BAB 1 · IDENTIFIKASI MASALAH, RUMUSAN, TUJUAN & KERANGKA 3-TIER SLA", style_h2))
+    # BAB I: IDENTIFIKASI MASALAH, TUJUAN & TARGET PRESKRIPTIF
+    story.append(Paragraph("BAB I<br/>IDENTIFIKASI MASALAH, RUMUSAN, TUJUAN &amp; KERANGKA 3-TIER SLA", style_h2))
     story.append(
         Paragraph(
             "<b>1.1 Latar Belakang & Urgensi Operasional:</b> Pengelola rumah kost skala menengah (seperti ekosistem KostKu dengan puluhan hingga ratusan kamar) menghadapi tantangan arus kas ketika keterlambatan pembayaran baru disadari setelah jatuh tempo (<i>Days Past Due</i> membesar) atau penghuni pergi mendadak (<i>skip risk</i>). Di sisi lain, penagihan agresif terhadap penghuni yang sebenarnya hanya mengalami tekanan biaya hidup musiman berisiko merusak retensi pelanggan. Oleh karena itu diperlukan sistem peringatan dini berbasis titik waktu H-10 hingga pre-screening calon penghuni baru.",
@@ -281,8 +358,9 @@ def build_pdf() -> None:
     story.append(_styled_table(sla_rows, [page_w * 0.22, page_w * 0.17, page_w * 0.61]))
     story.append(Spacer(1, 4))
 
-    # BAB 2: CARA KERJA AI + FLOWCHART + TRAINING/THINKING CHARTS
-    story.append(Paragraph("BAB 2 · CARA KERJA AI: INPUT, PREPROCESSING, TRAINING, THINKING & OUTPUT", style_h2))
+    # BAB II: CARA KERJA AI + FLOWCHART + TRAINING/THINKING CHARTS
+    story.append(PageBreak())
+    story.append(Paragraph("BAB II<br/>CARA KERJA AI: INPUT, PREPROCESSING, TRAINING, THINKING &amp; OUTPUT", style_h2))
     ai_flow_rows = [
         ["Tahap Siklus AI", "Mekanisme & Spesifikasi Teknis Terverifikasi"],
         ["1. Input Multi-Sumber (42 Input)", "Menggabungkan DB operasional KostKu (sewa, deposit, DPD, riwayat telat, SmartLock 30h, komplain, kantin, delta tren 30h), profil & koordinat Maps (17 kota Kepgub UMK 2026 + jarak komuter & tanggungan), telemetri live (Yahoo/ECB USD-IDR/IHSG/DXY, Bapanas RI 9+ pangan termasuk Kedelai & seluruh tipe Tepung, Open-Meteo Suhu & RH, World Bank CPI), dan regulasi PLN Permen ESDM 7/2024."],
@@ -376,8 +454,9 @@ def build_pdf() -> None:
             )
             story.append(Spacer(1, 4))
 
-    # BAB 3: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
-    story.append(Paragraph("BAB 3 · KAMUS FITUR (42 INPUT MODEL), REGULASI PLN/DUNNING & 17 WILAYAH UMK", style_h2))
+    # BAB III: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
+    story.append(PageBreak())
+    story.append(Paragraph("BAB III<br/>KAMUS FITUR (42 INPUT MODEL), REGULASI PLN/DUNNING &amp; 17 WILAYAH UMK", style_h2))
     story.append(Paragraph("3.1 Kamus Atribut Input (42 Kolom: 36 Kanonik + 6 Extended) & Fitur Engineered", style_h3))
     dict_rows = [
         ["Domain Fitur", "Atribut Input Model (42 Kolom)", "Fitur Turunan / Engineering Kunci & Peran Domain"],
@@ -531,8 +610,9 @@ def build_pdf() -> None:
     )
     story.append(Spacer(1, 4))
 
-    # BAB 4: ABLATION, BENCHMARK, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL
-    story.append(Paragraph("BAB 4 · ABLATION, BENCHMARK 6 MODEL, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL", style_h2))
+    # BAB IV: ABLATION, BENCHMARK, CONFUSION MATRIX, LEARNING CURVE & UCI RIIL
+    story.append(PageBreak())
+    story.append(Paragraph("BAB IV<br/>ABLATION, BENCHMARK 8 MODEL, CONFUSION MATRIX, LEARNING CURVE &amp; UCI RIIL", style_h2))
     story.append(Paragraph("4.1 Ablation Study Tahap Fitur (Holdout 200.000 Baris)", style_h3))
     ab_rows = [["Tahap Eksperimen Ablation", "Fitur", "ROC-AUC", "PR-AUC", "F1 (@0.50)"]]
     for item in art["ablation"]:
@@ -617,8 +697,9 @@ def build_pdf() -> None:
         )
     )
 
-    # BAB 5: AUDIT KORELASI 1M & FEATURE IMPORTANCE
-    story.append(Paragraph("BAB 5 · AUDIT KORELASI DATASET 1M & FEATURE IMPORTANCE LEVEL-3", style_h2))
+    # BAB V: AUDIT KORELASI 1M & FEATURE IMPORTANCE
+    story.append(PageBreak())
+    story.append(Paragraph("BAB V<br/>AUDIT KORELASI DATASET 1M &amp; FEATURE IMPORTANCE LEVEL-3", style_h2))
     corr_rows = [["Fitur Kunci", "Nama Kolom Teknis", "Pearson r", "Spearman rho", "Status di Edge Surrogate"]]
     for c in art["correlation_audit"]["target_correlations"][:15]:
         status_sur = "Aktif (Tree + Linear)" if not c.get("pruned_from_surrogate") else "Aktif di Tiny-GBDT (extra_cols)"
@@ -636,8 +717,9 @@ def build_pdf() -> None:
         )
     )
 
-    # BAB 6: AUDIT LEDGER MULTI-TABEL KOSTKU, BACKTEST, STRESS TEST & PARITAS 7/7
-    story.append(Paragraph("BAB 6 · AUDIT LEDGER KOSTKU, BACKTEST NYATA, UJI STRESS & PARITAS 7/7 EDGE", style_h2))
+    # BAB VI: AUDIT LEDGER MULTI-TABEL KOSTKU, BACKTEST, STRESS TEST & PARITAS 7/7
+    story.append(PageBreak())
+    story.append(Paragraph("BAB VI<br/>AUDIT LEDGER KOSTKU, BACKTEST NYATA, UJI STRESS &amp; PARITAS 7/7 EDGE", style_h2))
     p_l = ledger["production"]
     m_l = ledger["mitra_network"]
     ledger_rows = [
@@ -730,8 +812,9 @@ def build_pdf() -> None:
         )
     )
 
-    # BAB 7: VERIFIKASI PRODUKSI E2E
-    story.append(Paragraph("BAB 7 · VERIFIKASI PRODUKSI END-TO-END LIVE & KEAMANAN", style_h2))
+    # BAB VII: VERIFIKASI PRODUKSI E2E
+    story.append(PageBreak())
+    story.append(Paragraph("BAB VII<br/>VERIFIKASI PRODUKSI END-TO-END LIVE &amp; KEAMANAN", style_h2))
     e2e_rows = [
         ["Target Produksi Live", "Skenario Pengujian", "Status & Hasil Terverifikasi"],
         ["https://riuph.me/datamining", "HTML Cloudflare Pages (deploy 3d472cd5)", "HTTP 200 (488,8ms) · Bundle index-BFN70wXk.js & DataMiningDashboard-BtEh1ehC.js"],
@@ -745,8 +828,9 @@ def build_pdf() -> None:
     story.append(_styled_table(e2e_rows, [page_w * 0.30, page_w * 0.26, page_w * 0.44]))
     story.append(Spacer(1, 4))
 
-    # BAB 8: COMPLETE TEST SUITES
-    story.append(Paragraph("BAB 8 · HASIL LENGKAP PENGUJIAN OTOMATIS (59/59 TEST PASS · ZERO ERROR)", style_h2))
+    # BAB VIII: COMPLETE TEST SUITES
+    story.append(PageBreak())
+    story.append(Paragraph("BAB VIII<br/>HASIL LENGKAP PENGUJIAN OTOMATIS (59/59 TEST PASS · ZERO ERROR)", style_h2))
     exec_rows = [
         ["Lapis Pengujian", "Perintah / Berkas Uji", "Total Kasus", "Durasi / Hasil"],
         ["Backend Python Maps & Auth", "python3 test_maps_and_regions.py", "4 / 4 PASS", "0.020s · OK (0 fail)"],
@@ -803,8 +887,9 @@ def build_pdf() -> None:
     story.append(_styled_table(ts_test_rows, [page_w * 0.23, page_w * 0.57, page_w * 0.08, page_w * 0.12], font_size=7.0))
     story.append(Spacer(1, 5))
 
-    # BAB 9: KETERBATASAN EMPIRIS & DAFTAR PUSTAKA
-    story.append(Paragraph("BAB 9 · KETERBATASAN EMPIRIS & DAFTAR PUSTAKA", style_h2))
+    # BAB IX: KETERBATASAN EMPIRIS & ASISTEN AI
+    story.append(PageBreak())
+    story.append(Paragraph("BAB IX<br/>KETERBATASAN EMPIRIS &amp; ASISTEN AI TERINTEGRASI", style_h2))
     story.append(
         Paragraph(
             f"<b>9.1 Pengungkapan Keterbatasan Empiris:</b> {ep['honest_disclosure']} Validasi lanjutan pada populasi penghuni baru dipantau melalui pencatatan outcome bulanan pada endpoint <i>/api/verification-log/outcome</i> untuk menghitung <i>real_world_accuracy_pct</i>.",
@@ -817,7 +902,8 @@ def build_pdf() -> None:
             style_body,
         )
     )
-    story.append(Paragraph("9.2 Daftar Pustaka", style_h3))
+    story.append(PageBreak())
+    story.append(Paragraph("DAFTAR PUSTAKA", style_h2))
     refs = [
         "1. Badan Pangan Nasional (Bapanas RI). (2026). <i>Panel Harga Pangan Eceran Nasional & Kabupaten/Kota (Beras Medium, Telur Ayam Ras, Cabai, Minyak Goreng)</i>. Jakarta.",
         "2. Badan Pusat Statistik (BPS) & World Bank. (2025). <i>Indikator Inflasi (CPI) dan Pengeluaran Konsumsi Rumah Tangga Indonesia</i>. Jakarta / Washington D.C.",
@@ -849,14 +935,14 @@ def build_pdf() -> None:
     doc = SimpleDocTemplate(
         str(OUTPUT_PDF),
         pagesize=A4,
-        leftMargin=15 * mm,
-        rightMargin=15 * mm,
-        topMargin=14 * mm,
-        bottomMargin=16 * mm,
-        title="Laporan Lengkap Penelitian & Evaluasi Penambangan Data KostKu",
-        author="UDINUS · Penambangan Data KostKu",
+        leftMargin=40 * mm,
+        rightMargin=30 * mm,
+        topMargin=40 * mm,
+        bottomMargin=30 * mm,
+        title="Laporan UAS Penambangan Data - KostKu Default Risk Pipeline (UDINUS)",
+        author="Oscar Herdian Wijaya (A11.2025.16309) - FIK UDINUS",
     )
-    doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
+    doc.build(story, onFirstPage=_draw_cover_only, onLaterPages=_draw_footer)
     shutil.copy2(OUTPUT_PDF, ARTIFACT_PDF)
     print(f"PDF generated: {OUTPUT_PDF} ({OUTPUT_PDF.stat().st_size / 1024:.1f} KB)")
     print(f"PDF copied to artifact: {ARTIFACT_PDF}")
