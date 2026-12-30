@@ -26,7 +26,7 @@ from reportlab.platypus import (
 BASE_DIR = Path(__file__).resolve().parent
 ARTIFACTS_PATH = BASE_DIR / "model_artifacts.json"
 CHARTS_DIR = BASE_DIR / "report_charts"
-LOGO_UDINUS = CHARTS_DIR / "logo_dinus_new.png"
+LOGO_UDINUS = CHARTS_DIR / "logo_udinus_only.png"
 OUTPUT_PDF = BASE_DIR / "LAPORAN_UAS_PENAMBANGAN_DATA_A11_KOSTKU.pdf"
 ARTIFACT_PDF = Path(
     "/home/rena/.gemini/antigravity/brain/8090b981-64b6-4157-b388-69fa3cfe18aa/"
@@ -263,7 +263,7 @@ def build_pdf() -> None:
     )
     story.append(Spacer(1, 9 * mm))
     if LOGO_UDINUS.exists():
-        logo_img = _fit_image(LOGO_UDINUS, 52 * mm, 30 * mm)
+        logo_img = _fit_image(LOGO_UDINUS, 36 * mm, 36 * mm)
         logo_img.hAlign = "CENTER"
         story.append(logo_img)
     story.append(Spacer(1, 9 * mm))
