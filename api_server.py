@@ -2671,7 +2671,12 @@ def _grounded_project_llm_reply(
                 "- Breiman (2001) — Random Forests (hakim akhir Level-3 Meta-RF).\n"
                 "- Platt (1999) — Kalibrasi Probabilitas Sigmoid.\n"
                 "- Yeh & Lien (2009) — Benchmark 30.000 debitur UCI Default Credit.\n"
-                "- MacQueen (1967) — K-Means Clustering."
+                "- MacQueen (1967) — K-Means Clustering.\n"
+                "- Berg et al. (2020, Review of Financial Studies) — Digital Footprints untuk prediksi saat histori kredit minim.\n"
+                "- Lessmann et al. (2015, EJOR) — Benchmark ensemble heterogen pada credit scoring.\n"
+                "- Grinsztajn et al. (2022, NeurIPS) — Tree-based models unggul atas Deep Learning pada data tabular.\n"
+                "- Bussmann et al. (2021, Computational Economics) & Lundberg & Lee (2017, NIPS) — Explainable ML & SHAP.\n"
+                "- Wachter et al. (2018, Harvard JLT), Guo et al. (2017, ICML ECE), Ke et al. (2017, LightGBM), & Elkan (2001, Cost-Sensitive)."
             ),
             [
                 "Dari mana sumber data real-time diambil?",

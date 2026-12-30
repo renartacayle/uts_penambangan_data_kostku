@@ -468,6 +468,33 @@ def build_pdf() -> None:
         ["Tier 3 · Kritis (Merah)", "P >= 0,80 (>= 80%)", "Presisi terkalibrasi 90,07% (minim salah tuduh): aktifkan penagihan prioritas, kunci kontrak/deposit penuh sebelum perpanjangan, dan eskalasi manajemen risiko skip."],
     ]
     story.append(_styled_table(sla_rows, [page_w * 0.22, page_w * 0.17, page_w * 0.61]))
+    story.append(Spacer(1, 5))
+
+    story.append(Paragraph("1.3 Kajian Penelitian Terdahulu (Dukungan Riset Internasional &amp; Nasional)", style_h3))
+    story.append(
+        Paragraph(
+            "Untuk memperkuat landasan ilmiah setiap komponen arsitektur—mulai dari penggunaan sinyal perilaku non-finansial (<i>digital footprint</i> &amp; IoT), keunggulan model berbasis pohon pada data tabular, kalibrasi probabilitas (<i>ECE</i>), hingga penjelasan counterfactual &amp; Shapley—penelitian ini merujuk pada studi <i>peer-reviewed</i> internasional berikut:",
+            style_body,
+        )
+    )
+    lit_rows = [
+        ["Peneliti & Tahun", "Jurnal / Konferensi Internasional", "Temuan Utama & Kontribusi Ilmiah", "Implementasi pada KostKu UAS"],
+        ["Lessmann et al. (2015)", "European Journal of Operational Research, 247(1), 124–136", "Benchmark 41 klasifier credit scoring membuktikan ensemble heterogen unggul signifikan atas model tunggal.", "Dasar arsitektur Hierarchical XGBoost -> Meta-RF (AUC 0,9489) dibanding CART/LR/RF."],
+        ["Berg et al. (2020)", "The Review of Financial Studies, 33(7), 2845–2897", "Jejak digital non-finansial (digital footprints) sangat informatif memprediksi gagal bayar saat histori kredit minim.", "Dasar fitur SmartLock, kWh, komplain, & mode Cold-Start (tanpa histori DB KostKu)."],
+        ["Grinsztajn et al. (2022)", "NeurIPS 2022, Vol. 35, 507–520", "Model berbasis pohon (XGBoost/RF/GBDT) konsisten mengungguli Deep Learning pada data tabular heterogen.", "Justifikasi pemilihan XGBoost + RF + LightGBM/HGB dibanding Neural Network/LSTM."],
+        ["Bussmann et al. (2021)", "Computational Economics, 57(1), 203–216", "Integrasi Explainable AI (XAI) berbasis Shapley pada credit risk meningkatkan akuntabilitas keputusan risiko.", "Dasar Panel XAI Periksa Silang Shapley & peringkat fitur penggerak risiko."],
+        ["Lundberg & Lee (2017)", "NIPS 2017, Vol. 30, 4765–4774", "Memperkenalkan kerangka SHAP untuk mengukur kontribusi marginal tiap fitur secara adil dan konsisten.", "Validasi arah risiko (risk_up / risk_down) pada kartu Periksa Silang Shapley."],
+        ["Wachter et al. (2018)", "Harvard Journal of Law & Technology, 31(2), 841–887", "Counterfactual explanations memberi panduan perubahan minimal yang dapat ditindaklanjuti pengguna.", "Dasar Panel 'Seandainya...' & Counterfactual Solver Chat AI v3 (sewa/gaji/deposit)."],
+        ["Guo et al. (2017)", "ICML 2017, PMLR 70, 1321–1330", "Menunjukkan pentingnya audit Reliability Diagram & Expected Calibration Error (ECE) untuk mencegah overconfidence.", "Audit 10-Bin Reliability Diagram dengan ECE = 0,0249 & kalibrasi Platt Sigmoid."],
+        ["Ke et al. (2017)", "NIPS 2017, Vol. 30, 3146–3154", "LightGBM (GOSS & EFB) mempercepat pelatihan GBDT skala besar pada data tabular berdimensi tinggi.", "Benchmark LightGBM Single-Stage (AUC 0,9517) pada 800 ribu baris latih."],
+    ]
+    story.append(
+        _styled_table(
+            lit_rows,
+            [page_w * 0.17, page_w * 0.23, page_w * 0.31, page_w * 0.29],
+            font_size=6.8,
+        )
+    )
     story.append(Spacer(1, 4))
 
     # BAB II: CARA KERJA AI + FLOWCHART + TRAINING/THINKING CHARTS
@@ -1040,6 +1067,14 @@ def build_pdf() -> None:
         "15. Platt, J. C. (1999). <i>Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods</i>. Advances in Large Margin Classifiers, 61–74.",
         "16. Wolpert, D. H. (1992). <i>Stacked Generalization</i>. Neural Networks, 5(2), 241–259.",
         "17. Elkan, C. (2001). <i>The Foundations of Cost-Sensitive Learning</i>. Proceedings of the 17th International Joint Conference on Artificial Intelligence (IJCAI), 973–978.",
+        "18. Berg, T., Burg, V., Gombović, A., &amp; Puri, M. (2020). <i>On the Rise of FinTechs: Credit Scoring Using Digital Footprints</i>. The Review of Financial Studies, 33(7), 2845–2897.",
+        "19. Bussmann, N., Giudici, P., Marinelli, D., &amp; Papenbrock, J. (2021). <i>Explainable Machine Learning in Credit Risk Management</i>. Computational Economics, 57(1), 203–216.",
+        "20. Grinsztajn, L., Oyallon, E., &amp; Varoquaux, G. (2022). <i>Why do tree-based models still outperform deep learning on typical tabular data?</i> Advances in Neural Information Processing Systems (NeurIPS), 35, 507–520.",
+        "21. Guo, C., Pleiss, G., Sun, Y., &amp; Weinberger, K. Q. (2017). <i>On Calibration of Modern Neural Networks</i>. Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR 70, 1321–1330.",
+        "22. Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., &amp; Liu, T.-Y. (2017). <i>LightGBM: A Highly Efficient Gradient Boosting Decision Tree</i>. Advances in Neural Information Processing Systems (NIPS), 30, 3146–3154.",
+        "23. Lessmann, S., Baesens, B., Seow, H.-V., &amp; Thomas, L. C. (2015). <i>Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research</i>. European Journal of Operational Research, 247(1), 124–136.",
+        "24. Lundberg, S. M., &amp; Lee, S.-I. (2017). <i>A Unified Approach to Interpreting Model Predictions</i>. Advances in Neural Information Processing Systems (NIPS), 30, 4765–4774.",
+        "25. Wachter, S., Mittelstadt, B., &amp; Russell, C. (2018). <i>Counterfactual Explanations without Opening the Black Box: Automated Decisions and the GDPR</i>. Harvard Journal of Law &amp; Technology, 31(2), 841–887.",
     ]
     for r in refs:
         story.append(Paragraph(r, style_ref))
