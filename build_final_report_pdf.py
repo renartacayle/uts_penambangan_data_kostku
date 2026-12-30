@@ -399,8 +399,9 @@ def build_pdf() -> None:
         ["BAB VI", "Audit Ledger KostKu, Backtest Nyata, Uji Stress & Paritas 7/7 Edge", "Bagian 6"],
         ["BAB VII", "Verifikasi Produksi End-to-End Live & Keamanan", "Bagian 7"],
         ["BAB VIII", "Hasil Lengkap Pengujian Otomatis (59/59 Test PASS · Zero Error)", "Bagian 8"],
-        ["BAB IX", "Keterbatasan Empiris, Asisten AI v3 & Generalisasi Multi-Domain", "Bagian 9"],
-        ["Daftar Pustaka", "Referensi Ilmiah, Sumber Data Resmi & Tautan Repositori", "Akhir"],
+        ["BAB IX", "Keterbatasan Empiris, Asisten AI v3, Multi-Domain, Kesimpulan & Saran", "Bagian 9"],
+        ["Daftar Pustaka", "Referensi Ilmiah, Sumber Data Resmi & Tautan Repositori", "Pustaka"],
+        ["Lampiran A", "Panduan Reproduksibilitas Kode, API & Verifikasi Otomatis", "Lampiran"],
     ]
     story.append(_styled_table(toc_rows, [page_w * 0.22, page_w * 0.62, page_w * 0.16], align_right_cols=(2,), font_size=7.6))
     story.append(Spacer(1, 5 * mm))
@@ -681,6 +682,19 @@ def build_pdf() -> None:
         ["K-Means & Edge Tiny-GBDT", "KMeans (k=4, random_state=42) + PCA 2D pada 8 fitur likuiditas; Edge Tiny-GBDT 85 tree depth-5 (Full-DB) + 30 tree depth-4 (Cold-Start)."],
     ]
     story.append(_styled_table(hp_rows, [page_w * 0.28, page_w * 0.72], font_size=6.9))
+    story.append(Spacer(1, 4))
+
+    story.append(Paragraph("2.5 Formulasi Matematis Arsitektur, Kalibrasi &amp; Cost-Sensitive Learning", style_h3))
+    math_rows = [
+        ["Komponen Matematis", "Persamaan & Definisi Operasional"],
+        ["Normalisasi Z-Score (Anti-Leakage)", "z_i = (x_i - mu_train,i) / sigma_train,i, dihitung murni pada X_train (N = 800.000)."],
+        ["Rasio Tagihan & Kas Bebas", "BTI = Total_Room_Bill / Income_Est; DSR = Cicilan / Income_Est; Cash = Income - Total_Bill - KHL - Commute."],
+        ["Meta-Fitur Level-2 (Stacked OOF)", "p_soft = 0,20*p_env + 0,80*p_fin; p_inter = p_env * p_fin; p_max = max(p_env, p_fin); p_gap = |p_env - p_fin|."],
+        ["Kalibrasi Platt Sigmoid", "P(y=1 | f) = 1 / (1 + exp(A*f + B)), dengan (A, B) diestimasi via Maximum Likelihood Out-of-Fold."],
+        ["Expected Calibration Error (ECE)", "ECE = Sum_{m=1..10} (|B_m| / N) * |acc(B_m) - conf(B_m)| = 0,0249 (Brier = Sum (p_i - y_i)^2 / N = 0,0882)."],
+        ["Cost-Sensitive Loss (Elkan, 2001)", "Cost(tau) = (TP + FP)*C_int + TP*(1 - 0,65)*L_def + FN*L_def; tau* meminimalkan Cost(tau) per 100 kasus."],
+    ]
+    story.append(_styled_table(math_rows, [page_w * 0.30, page_w * 0.70], font_size=6.8))
     story.append(Spacer(1, 4))
 
     # BAB III: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
@@ -1110,6 +1124,16 @@ def build_pdf() -> None:
             ]
         )
     )
+    story.append(Spacer(1, 4))
+    story.append(Paragraph("6.5 Studi Kasus Numerik End-to-End: 3 Profil Multi-Domain", style_h3))
+    case_rows = [
+        ["Profil Studi Kasus", "Input Utama (Gaji / Beban / Buffer)", "Rasio Kunci & Kas", "Output AI & Zona SLA", "Faktor XAI & Aksi Preskriptif"],
+        ["Kasus A · Sewa Kost Defisit (DPD=0, Telat=0)", "Gaji Rp 2,0jt · Sewa Rp 1,1jt (AC) · Depo Rp 500rb", "BTI ~68,6% · Kas Bebas Defisit (-Rp 877rb)", "Merah ~80,7% (Tier 3 Kritis)", "Driver: Kas Defisit & BTI tinggi -> Turunkan sewa <= Rp 700rb atau tambah deposit >= 1,5x."],
+        ["Kasus B · Iuran Rutin SPP/IPL (Listrik 0)", "Gaji Rp 2,5jt · Iuran Rp 800rb · Buffer Rp 500rb", "Rasio Iuran 32,0% · KHL Pangan ketat", "Kuning Waspada (Tier 2)", "Driver: Margin kas tipis pasca KHL -> Aktifkan pengingat H-3 & skema cicil 2 tahap."],
+        ["Kasus C · Cicilan Mikro Kritis (Telat=1, DPD=5)", "Gaji Rp 4,5jt · Cicilan Rp 2,2jt · Agunan Rp 500rb", "DSR = 48,9% (Melampaui batas ideal OJK <= 35%)", "Merah Kritis (Tier 3)", "Driver: DSR 48,9% + DPD 5 hr -> Restrukturisasi tenor agar cicilan <= Rp 1,55jt/bln."],
+    ]
+    story.append(_styled_table(case_rows, [page_w * 0.19, page_w * 0.21, page_w * 0.18, page_w * 0.15, page_w * 0.27], font_size=6.5))
+    story.append(Spacer(1, 4))
 
     # BAB VII: VERIFIKASI PRODUKSI E2E
     story.append(PageBreak())
@@ -1208,6 +1232,24 @@ def build_pdf() -> None:
             style_body,
         )
     )
+    story.append(
+        Paragraph(
+            "<b>9.2 Kesimpulan (Menjawab Seluruh Rumusan Masalah BAB I):</b> "
+            "(1) Pemodelan risiko multi-sumber dengan <b>42 input</b> (internal kontrak/dunning, perilaku IoT SmartLock/kWh, dan telemetri live Bapanas/FX/IHSG/CPI/Open-Meteo) yang diolah menjadi <b>61 fitur</b> oleh arsitektur <b>Hierarchical XGBoost (Env 0,20 + Fin 0,80) -&gt; Meta-RF + Platt Sigmoid</b> terbukti mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, dan <b>ECE 0,0249</b> pada 200.000 baris holdout, sekaligus menekan alarm palsu (<i>False Positive</i>) sebesar <b>-57,6% s/d -79,6%</b> dibanding model tunggal (<i>Single AI</i>) dan tergeneralisasi ke Mode Multi-Domain (Iuran SPP/IPL &amp; Cicilan DSR); "
+            "(2) Masalah <i>zero-history trap</i> teratasi melalui <i>Dual-Mode Router</i> ke model <i>Cold-Start Platt Monotonic XGBoost</i> (31 fitur, <b>ROC-AUC 0,8269 · Precision 84,53%</b>); dan "
+            "(3) Distilasi ke <i>Tiny-GBDT Edge Surrogate</i> (85 + 30 tree) mencapai <b>7/7 (100%) Tier Parity</b> terhadap API Python, lolos <b>59/59 pengujian otomatis</b>, dan melayani produksi di <i>riuph.me/datamining</i> serta <i>api-ml.riuph.me</i> dengan latensi median <b>371,1 ms</b> (p95 <b>603,6 ms</b>).",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>9.3 Saran Pengembangan Lanjutan:</b> "
+            "(1) Memperbanyak pengumpulan label transaksi lapangan longitudinal (<i>N &gt;= 500</i> penghuni/debitur nyata melalui loop <i>/api/verification-log/outcome</i>) untuk menggantikan proporsi data sintesis secara bertahap; "
+            "(2) Mengintegrasikan <i>Conformal Prediction</i> guna menghasilkan interval kepercayaan probabilitas yang terjamin secara statistik di zona borderline Kuning; dan "
+            "(3) Memperluas granularitas API harga pangan Bapanas ke seluruh 514 kabupaten/kota secara otomatis berbasis koordinat Google Maps.",
+            style_body,
+        )
+    )
     story.append(PageBreak())
     story.append(Paragraph("DAFTAR PUSTAKA", style_h2))
     refs = [
@@ -1242,7 +1284,27 @@ def build_pdf() -> None:
 
     story.append(
         Paragraph(
-            "<b>9.3 Tautan Deploy Live &amp; Full Source Code:</b> Dashboard Web: <i>https://riuph.me/datamining</i> · Backend ML API: <i>https://api-ml.riuph.me</i> · Repositori Frontend: <i>https://github.com/renartacayle/riuph-web</i> · Repositori ML &amp; Pipeline: <i>https://github.com/renartacayle/uts_penambangan_data_kostku</i>.",
+            "<b>9.4 Tautan Deploy Live &amp; Full Source Code:</b> Dashboard Web: <i>https://riuph.me/datamining</i> · Backend ML API: <i>https://api-ml.riuph.me</i> · Repositori Frontend: <i>https://github.com/renartacayle/riuph-web</i> · Repositori ML &amp; Pipeline: <i>https://github.com/renartacayle/uts_penambangan_data_kostku</i>.",
+            style_body,
+        )
+    )
+
+    story.append(PageBreak())
+    story.append(Paragraph("LAMPIRAN A<br/>PANDUAN REPRODUKSIBILITAS KODE &amp; VERIFIKASI OTOMATIS", style_h2))
+    repro_rows = [
+        ["Tahap / Komponen", "Perintah CLI Reproduksi (Seed = 42)", "Hasil Terverifikasi"],
+        ["1. Training 1M Baris & Ekspor Artefak", "cd uts_penambangan_data_kostku && python3 ml_pipeline.py", "Hasilkan model .joblib, model_artifacts.json (8 model, ECE, cohort), & dataminingArtifacts.json."],
+        ["2. Regenerasi 6 Grafik Evaluasi (300 DPI)", "python3 generate_ai_workflow_charts.py", "Hasilkan flowchart, training/thinking, kmeans, calibration, tradeoff, ROC/LC, & cross-study PNG."],
+        ["3. Build Laporan PDF UAS FIK UDINUS", "python3 build_final_report_pdf.py", "Hasilkan LAPORAN_UAS_PENAMBANGAN_DATA_A11_KOSTKU.pdf (4-4-3-3 cm, Times New Roman)."],
+        ["4. Uji Backend Python (21/21 PASS)", "python3 test_api_security.py && python3 test_chat_assistant.py && python3 test_maps_and_regions.py", "4/4 Security + 13/13 Chat v3 + 4/4 Maps/Auth PASS."],
+        ["5. Uji Frontend & Edge (38/38 PASS)", "cd riuph-web && npx tsc --noEmit && npm test && npm run build", "0 TS error, 38/38 PASS (12 suites), build Vite ter-split < 276 kB/chunk."],
+        ["6. Jalankan API Produksi Lokal/Tunnel", "python3 api_server.py (port 5050)", "Endpoint /api/health, /api/predict, /api/chat, /api/chat/stats, /api/maps/resolve."],
+    ]
+    story.append(_styled_table(repro_rows, [page_w * 0.25, page_w * 0.43, page_w * 0.32], font_size=6.8))
+    story.append(Spacer(1, 5))
+    story.append(
+        Paragraph(
+            "<b>Catatan Audit Otomatis:</b> Seluruh ringkasan metrik, pemetaan CRISP-DM, hasil uji, dan daftar sitasi internasional juga tersedia dalam format terstruktur <i>machine-readable</i> pada berkas <b>UAS_AUDIT_MANIFEST.json</b> di repositori ML serta skema <i>SoftwareApplication JSON-LD</i> pada halaman web <i>https://riuph.me/datamining</i>.",
             style_body,
         )
     )
