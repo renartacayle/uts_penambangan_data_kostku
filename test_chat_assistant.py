@@ -51,6 +51,12 @@ class TestChatAssistant(unittest.TestCase):
         cls.client = api_server.app.test_client()
 
     def ask(self, q: str, ctx=None, history=None):
+        ans, eng, intent, sugg, _ap = api_server._grounded_project_llm_reply(
+            q, SAMPLE_CTX if ctx is None else ctx, history=history
+        )
+        return ans, eng, intent, sugg
+
+    def ask_full(self, q: str, ctx=None, history=None):
         return api_server._grounded_project_llm_reply(
             q, SAMPLE_CTX if ctx is None else ctx, history=history
         )
@@ -331,6 +337,57 @@ class TestChatAssistant(unittest.TestCase):
                 r_other = self.client.post("/api/chat", json={"question": "tes"}, headers=ip_b)
                 self.assertEqual(r_other.status_code, 200)
                 api_server._RATE_LIMIT_BUCKETS.clear()
+
+    def test_chat_v3_counterfactual_solver_multiturn_and_ece_benchmarks(self):
+        # 1. Counterfactual max_rent
+        ans_mr, eng_mr, int_mr, _sugg_mr, ap_mr = self.ask_full(
+            "Berapa sewa maksimal biar gaji 4 juta aman?"
+        )
+        self.assertEqual(int_mr, "whatif_counterfactual")
+        self.assertIn("Live ML", eng_mr)
+        self.assertIn("batas sewa maksimal", ans_mr)
+        self.assertIsInstance(ap_mr, dict)
+        self.assertEqual(ap_mr["Income_Est"], 4_000_000)
+        self.assertGreater(ap_mr["Monthly_Rent"], 0)
+
+        # 2. Counterfactual min_income
+        ans_mi, _eng_mi, int_mi, _sugg_mi, ap_mi = self.ask_full(
+            "Berapa gaji minimal kalau sewa 1,5 juta biar hijau?"
+        )
+        self.assertEqual(int_mi, "whatif_counterfactual")
+        self.assertIn("pendapatan minimal", ans_mi)
+        self.assertIsInstance(ap_mi, dict)
+        self.assertEqual(ap_mi["Monthly_Rent"], 1_500_000)
+
+        # 3. Counterfactual min_deposit
+        ans_md, _eng_md, int_md, _sugg_md, ap_md = self.ask_full(
+            "Berapa deposit minimal biar gaji 3,5jt sewa 1jt jadi hijau?"
+        )
+        self.assertEqual(int_md, "whatif_counterfactual")
+        self.assertIsInstance(ap_md, dict)
+
+        # 4. Multi-turn modifier inheriting previous What-If state
+        hist = [{"role": "assistant", "text": "Simulasi", "intent": "whatif_simulation", "apply_payload": {"Income_Est": 4_000_000, "Monthly_Rent": 1_200_000, "Deposit_IDR": 1_000_000, "Room_Type": "Kamar AC", "region": "semarang"}}]
+        ans_jkt, _e1, int_jkt, _s1, ap_jkt = self.ask_full("Kalau pindah ke Jakarta gimana?", history=hist)
+        self.assertEqual(int_jkt, "whatif_simulation")
+        self.assertIn("Jakarta", ans_jkt)
+        self.assertEqual(ap_jkt["Income_Est"], 4_000_000)
+        self.assertEqual(ap_jkt["region"], "jakarta")
+
+        ans_nonac, _e2, int_nonac, _s2, ap_nonac = self.ask_full("Kalau kamar Non-AC gimana?", history=hist)
+        self.assertEqual(int_nonac, "whatif_simulation")
+        self.assertIn("Non-AC", ans_nonac)
+        self.assertEqual(ap_nonac["Room_Type"], "Non-AC")
+
+        # 5. ECE & 8-model benchmarks (LightGBM + HistGradientBoosting)
+        ans_ece, _e3, int_ece, _s3, _a3 = self.ask_full("Berapa nilai ECE kalibrasi Platt Sigmoid?")
+        self.assertEqual(int_ece, "platt_calibration_brier")
+        self.assertIn("0.0249", ans_ece)
+
+        ans_bm, _e4, int_bm, _s4, _a4 = self.ask_full("Bandingkan LightGBM, HistGradientBoosting, dan Hierarchy ML")
+        self.assertEqual(int_bm, "model_comparison_eval")
+        self.assertIn("LightGBM", ans_bm)
+        self.assertIn("HistGradientBoosting", ans_bm)
 
 
 if __name__ == "__main__":

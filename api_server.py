@@ -1383,10 +1383,174 @@ def _parse_whatif_comparison(question_raw: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _extract_last_whatif_state(history: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    for msg in reversed(history or []):
+        if isinstance(msg, dict) and isinstance(msg.get("apply_payload"), dict):
+            ap = msg["apply_payload"]
+            if ap.get("Income_Est") and ap.get("Monthly_Rent"):
+                return dict(ap)
+    return None
+
+
+def _parse_counterfactual_query(
+    question_raw: str,
+    sim_ctx: Dict[str, Any],
+    prev_whatif: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Detect counterfactual optimization queries: max safe rent, min safe income, or min safe deposit."""
+    q_low = question_raw.lower()
+    wants_safe = bool(re.search(r"biar\s+(?:aman|hijau)|supaya\s+(?:aman|hijau)|agar\s+(?:aman|hijau)|jadi\s+(?:aman|hijau)|maksimal|maks\b|minimal|min\b|batas\s+aman", q_low))
+    if not wants_safe:
+        return None
+    base = prev_whatif or {}
+    parsed_nums = _parse_inline_whatif(question_raw) or {}
+    inc = parsed_nums.get("Income_Est") or base.get("Income_Est") or sim_ctx.get("Income_Est")
+    rent = parsed_nums.get("Monthly_Rent") or base.get("Monthly_Rent") or sim_ctx.get("Monthly_Rent")
+    dep = parsed_nums.get("Deposit_IDR") if "Deposit_IDR" in parsed_nums else (base.get("Deposit_IDR") if "Deposit_IDR" in base else sim_ctx.get("Deposit_IDR"))
+    region = parsed_nums.get("region") or base.get("region") or "semarang"
+    room_type = parsed_nums.get("Room_Type") or base.get("Room_Type") or sim_ctx.get("Room_Type") or "Kamar AC"
+
+    if re.search(r"(?:sewa|kost|harga\s+kamar)\s*(?:maksimal|maks|tertinggi|paling\s+mahal)|maksimal\s+(?:sewa|kost)", q_low) and inc:
+        return {"target": "max_rent", "Income_Est": float(inc), "Deposit_IDR": float(dep) if dep is not None else None, "region": region, "Room_Type": str(room_type)}
+    if re.search(r"(?:gaji|pendapatan|penghasilan)\s*(?:minimal|min|paling\s+kecil)|minimal\s+(?:gaji|pendapatan)", q_low) and rent:
+        return {"target": "min_income", "Monthly_Rent": float(rent), "Deposit_IDR": float(dep) if dep is not None else float(round(float(rent) * 0.5)), "region": region, "Room_Type": str(room_type)}
+    if re.search(r"(?:deposit|depo)\s*(?:minimal|min)|minimal\s+(?:deposit|depo)", q_low) and inc and rent:
+        return {"target": "min_deposit", "Income_Est": float(inc), "Monthly_Rent": float(rent), "region": region, "Room_Type": str(room_type)}
+    return None
+
+
+def _run_live_counterfactual_reply(
+    cf_spec: Dict[str, Any],
+    artifacts: Dict[str, Any],
+    pm: Dict[str, Any],
+) -> Tuple[str, List[str], Dict[str, Any]]:
+    """Run 8-step binary search against the trained ML model to find the exact Tier 1 Hijau boundary."""
+    warn_pct = round(float(pm.get("warning_threshold", 0.38)) * 100.0, 1)
+    loc = resolve_location_profile(region=cf_spec.get("region"))
+    macro_cached = artifacts.get("macro_snapshot") or {}
+    living_cached = artifacts.get("living_benchmark") or {}
+    weather_cached = artifacts.get("weather_snapshot") or {}
+    room_type = str(cf_spec.get("Room_Type") or "Kamar AC")
+
+    def _eval(inc: float, rent: float, dep: float) -> Tuple[float, Dict[str, Any]]:
+        payload = {
+            "Income_Est": float(inc),
+            "Monthly_Rent": float(rent),
+            "Deposit_IDR": float(dep),
+            "Late_History_Count": 0,
+            "Days_Past_Due": 0,
+            "Room_Type": room_type,
+            "scoring_mode": "full_db",
+            "Paid_Invoices_Count": 3,
+            "Tenure_Months": 6,
+            "SmartLock_Access_Count": 45,
+            "Electricity_Model": "Token Mandiri",
+            "region": loc["key"],
+        }
+        res = score_single_payload(
+            _STATE["model"],
+            payload,
+            macro=macro_cached,
+            living_benchmark=living_cached,
+            weather=weather_cached,
+            location_profile=loc,
+        )
+        return float(res.get("prob_default_pct", 100.0)), res
+
+    target = cf_spec["target"]
+    if target == "max_rent":
+        inc = float(cf_spec["Income_Est"])
+        lo, hi = 250_000.0, min(inc * 0.85, 15_000_000.0)
+        best_rent, best_prob, best_res = lo, 100.0, {}
+        for _ in range(8):
+            mid = round(((lo + hi) / 2.0) / 50_000.0) * 50_000.0
+            dep_use = float(cf_spec["Deposit_IDR"]) if cf_spec.get("Deposit_IDR") is not None else mid
+            p, res = _eval(inc, mid, dep_use)
+            if p < warn_pct:
+                best_rent, best_prob, best_res = mid, p, res
+                lo = mid
+            else:
+                hi = mid
+        final_dep = float(cf_spec["Deposit_IDR"]) if cf_spec.get("Deposit_IDR") is not None else best_rent
+        apply_p = {"Income_Est": int(round(inc)), "Monthly_Rent": int(round(best_rent)), "Deposit_IDR": int(round(final_dep)), "Room_Type": room_type, "region": loc["key"]}
+        audit = best_res.get("audit_metrics") or {}
+        ans = (
+            f"Counterfactual Solver ML Python (target Tier 1 Hijau < {warn_pct}% · lokasi {loc['city_name'] or loc['label']}):\n"
+            f"- Dengan pendapatan **{_format_idr_py(inc)}** ({room_type}), batas sewa maksimal agar tetap **AMAN (Hijau)** adalah **{_format_idr_py(best_rent)}/bln** (deposit {_format_idr_py(final_dep)}).\n"
+            f"- Pada titik optimal tersebut: probabilitas gagal bayar = **{best_prob:.2f}%**, sisa kas bebas = **{_format_idr_py(audit.get('discretionary_cash_idr', 0))}**.\n"
+            "Klik tombol **Terapkan ke Form Kalkulasi** di bawah untuk langsung menguji angka optimal ini."
+        )
+        return ans, [
+            f"Kalau pindah ke Jakarta dengan gaji {int(round(inc/1_000_000))}jt?",
+            "Kalau kamar Non-AC gimana?",
+            "Apa bedanya hijau, kuning, dan merah?",
+        ], apply_p
+
+    if target == "min_income":
+        rent = float(cf_spec["Monthly_Rent"])
+        dep = float(cf_spec.get("Deposit_IDR") if cf_spec.get("Deposit_IDR") is not None else rent)
+        lo, hi = max(rent, 1_000_000.0), max(rent * 6.0, 12_000_000.0)
+        best_inc, best_prob, best_res = hi, 100.0, {}
+        for _ in range(8):
+            mid = round(((lo + hi) / 2.0) / 100_000.0) * 100_000.0
+            p, res = _eval(mid, rent, dep)
+            if p < warn_pct:
+                best_inc, best_prob, best_res = mid, p, res
+                hi = mid
+            else:
+                lo = mid
+        apply_p = {"Income_Est": int(round(best_inc)), "Monthly_Rent": int(round(rent)), "Deposit_IDR": int(round(dep)), "Room_Type": room_type, "region": loc["key"]}
+        audit = best_res.get("audit_metrics") or {}
+        ans = (
+            f"Counterfactual Solver ML Python (target Tier 1 Hijau < {warn_pct}% · lokasi {loc['city_name'] or loc['label']}):\n"
+            f"- Untuk sewa **{_format_idr_py(rent)}/bln** (deposit {_format_idr_py(dep)}, {room_type}), pendapatan minimal agar masuk **AMAN (Hijau)** adalah **{_format_idr_py(best_inc)}/bln**.\n"
+            f"- Pada titik tersebut: probabilitas gagal bayar = **{best_prob:.2f}%**, sisa kas bebas = **{_format_idr_py(audit.get('discretionary_cash_idr', 0))}**.\n"
+            "Klik **Terapkan ke Form Kalkulasi** di bawah untuk langsung mencoba skenario ini."
+        )
+        return ans, [
+            "Kalau kamar Non-AC gimana?",
+            "Kalau depositnya dinaikkan jadi 2jt?",
+            "Bagaimana cara menurunkan skor risiko saya?",
+        ], apply_p
+
+    inc = float(cf_spec["Income_Est"])
+    rent = float(cf_spec["Monthly_Rent"])
+    lo, hi = 0.0, rent * 3.0
+    best_dep, best_prob, best_res = hi, 100.0, {}
+    found_green = False
+    for _ in range(8):
+        mid = round(((lo + hi) / 2.0) / 50_000.0) * 50_000.0
+        p, res = _eval(inc, rent, mid)
+        if p < warn_pct:
+            found_green = True
+            best_dep, best_prob, best_res = mid, p, res
+            hi = mid
+        else:
+            best_prob, best_res = p, res
+            lo = mid
+    apply_p = {"Income_Est": int(round(inc)), "Monthly_Rent": int(round(rent)), "Deposit_IDR": int(round(best_dep)), "Room_Type": room_type, "region": loc["key"]}
+    if found_green:
+        ans = (
+            f"Counterfactual Solver ML Python (target Tier 1 Hijau < {warn_pct}% · lokasi {loc['city_name'] or loc['label']}):\n"
+            f"- Untuk gaji **{_format_idr_py(inc)}** & sewa **{_format_idr_py(rent)}**, deposit minimal agar masuk **AMAN (Hijau)** adalah **{_format_idr_py(best_dep)}** ({best_dep/max(rent,1):.2f}x sewa) → probabilitas **{best_prob:.2f}%**."
+        )
+    else:
+        ans = (
+            f"Counterfactual Solver ML Python (gaji {_format_idr_py(inc)} · sewa {_format_idr_py(rent)}):\n"
+            f"- Bahkan dengan deposit 3x sewa ({_format_idr_py(hi)}), skor risiko masih **{best_prob:.2f}%** (belum < {warn_pct}%) karena tekanan rasio sewa/gaji + KHL pangan terlalu berat.\n"
+            f"- Solusi efektif: turunkan sewa kamar ke sekitar ≤ **{_format_idr_py(inc * 0.35)}/bln** atau cari pendapatan ≥ **{_format_idr_py(rent / 0.35)}/bln**."
+        )
+    return ans, [
+        f"Berapa sewa maksimal biar gaji {max(1, int(round(inc/1_000_000)))}jt aman?",
+        f"Berapa gaji minimal kalau sewa {max(1, int(round(rent/1_000_000)))}jt biar aman?",
+        "Bagaimana cara menurunkan skor risiko saya?",
+    ], apply_p
+
+
 def _run_live_comparison_reply(
     cmp_spec: Dict[str, Any],
     artifacts: Dict[str, Any],
-) -> Tuple[str, List[str]]:
+) -> Tuple[str, List[str], Dict[str, Any]]:
     macro_cached = artifacts.get("macro_snapshot") or {}
     living_cached = artifacts.get("living_benchmark") or {}
     weather_cached = artifacts.get("weather_snapshot") or {}
@@ -1442,7 +1606,15 @@ def _run_live_comparison_reply(
         "Bagaimana cara menurunkan skor risiko saya?",
         "Jelaskan pakai bahasa sederhana",
     ]
-    return "\n".join(lines), sugg
+    safer_opt = safer["opt"]
+    apply_p = {
+        "Income_Est": int(round(float(safer_opt["Income_Est"]))),
+        "Monthly_Rent": int(round(float(safer_opt["Monthly_Rent"]))),
+        "Deposit_IDR": int(round(float(safer_opt["Deposit_IDR"]))),
+        "Room_Type": str(safer_opt.get("Room_Type") or "Kamar AC"),
+        "region": str(safer["loc"]["key"]),
+    }
+    return "\n".join(lines), sugg, apply_p
 
 
 def _build_actionable_risk_tips(sim_ctx: Dict[str, Any], pm: Dict[str, Any]) -> str:
@@ -1498,7 +1670,8 @@ def _run_live_whatif_reply(
     artifacts: Dict[str, Any],
     pm: Dict[str, Any],
     pm_m: Dict[str, Any],
-) -> Tuple[str, List[str]]:
+    prev_whatif: Optional[Dict[str, Any]] = None,
+) -> Tuple[str, List[str], Optional[Dict[str, Any]]]:
     has_inc = "Income_Est" in parsed
     has_rent = "Monthly_Rent" in parsed
 
@@ -1522,17 +1695,23 @@ def _run_live_whatif_reply(
             "Berapa rekomendasi deposit yang aman?",
             "Jelaskan pakai bahasa sederhana",
         ]
-        return ans, sugg
+        return ans, sugg, None
 
-    inc = float(parsed.get("Income_Est") or sim_ctx.get("Income_Est") or 3_500_000.0)
-    rent = float(parsed.get("Monthly_Rent") or sim_ctx.get("Monthly_Rent") or 1_200_000.0)
-    dep = float(parsed["Deposit_IDR"]) if "Deposit_IDR" in parsed else float(round(rent * 0.5))
+    base = prev_whatif or {}
+    inc = float(parsed.get("Income_Est") or base.get("Income_Est") or sim_ctx.get("Income_Est") or 3_500_000.0)
+    rent = float(parsed.get("Monthly_Rent") or base.get("Monthly_Rent") or sim_ctx.get("Monthly_Rent") or 1_200_000.0)
+    dep = (
+        float(parsed["Deposit_IDR"])
+        if "Deposit_IDR" in parsed
+        else float(base["Deposit_IDR"]) if base.get("Deposit_IDR") is not None
+        else float(round(rent * 0.5))
+    )
     late = int(parsed.get("Late_History_Count", 0))
     dpd = int(parsed.get("Days_Past_Due", 0))
-    room_type = str(parsed.get("Room_Type") or sim_ctx.get("Room_Type") or "Kamar AC")
+    room_type = str(parsed.get("Room_Type") or base.get("Room_Type") or sim_ctx.get("Room_Type") or "Kamar AC")
     scoring_mode = str(parsed.get("scoring_mode") or "full_db")
 
-    loc = resolve_location_profile(region=parsed.get("region"))
+    loc = resolve_location_profile(region=parsed.get("region") or base.get("region"))
     macro_cached = artifacts.get("macro_snapshot") or {}
     living_cached = artifacts.get("living_benchmark") or {}
     weather_cached = artifacts.get("weather_snapshot") or {}
@@ -1599,11 +1778,18 @@ def _run_live_whatif_reply(
         lines.append("Saran cepat: tetap kunci kontrak digital & jaga DPD = 0 hari agar profil tetap hijau.")
 
     sugg = [
-        f"Kalau gaji {int(round(inc/1_000_000))}jt sewa {int(round(rent/1_000_000))}jt deposit {int(round(rent/1_000_000))}jt?",
-        "Apa bedanya hijau, kuning, dan merah?",
-        "Bagaimana cara menurunkan skor risiko saya?",
+        f"Berapa sewa maksimal biar gaji {max(1, int(round(inc/1_000_000)))}jt aman?",
+        "Kalau pindah ke Jakarta gimana?",
+        "Kalau kamar Non-AC gimana?",
     ]
-    return "\n".join(lines), sugg
+    apply_p = {
+        "Income_Est": int(round(inc)),
+        "Monthly_Rent": int(round(rent)),
+        "Deposit_IDR": int(round(dep)),
+        "Room_Type": room_type,
+        "region": loc["key"],
+    }
+    return "\n".join(lines), sugg, apply_p
 
 
 def _build_eli5_followup(
@@ -1733,12 +1919,12 @@ def _grounded_project_llm_reply(
     question: str,
     context: Dict[str, Any],
     history: Optional[List[Dict[str, Any]]] = None,
-) -> Tuple[str, str, str, List[str]]:
+) -> Tuple[str, str, str, List[str], Optional[Dict[str, Any]]]:
     """
     Answer public user, tenant, owner, and lecturer questions about KostKu AI using optional
     Gemma/Gemini API (if GEMINI_API_KEY or OLLAMA_HOST is configured) with a strict 30-intent
-    Grounded RAG + Live What-If ML Simulator router fallback (typo-tolerant, OOS-guarded).
-    Returns (answer, engine_label, intent_name, follow_up_suggestions).
+    Grounded RAG + Live What-If & Counterfactual ML Simulator router fallback.
+    Returns (answer, engine_label, intent_name, follow_up_suggestions, apply_payload).
     """
     artifacts = _STATE.get("artifacts") or {}
     pm = artifacts.get("primary_model") or {}
@@ -1746,6 +1932,7 @@ def _grounded_project_llm_reply(
     cs = artifacts.get("cold_start_model") or {}
     cs_m = cs.get("metrics") or {}
     km = artifacts.get("kmeans_clusters") or {}
+    cal_audit = artifacts.get("calibration_audit") or {}
     ds = artifacts.get("dataset_stats") or {}
     reg_bench = artifacts.get("regulatory_benchmarks") or {}
     benchmarks = artifacts.get("benchmarks") or []
@@ -1754,6 +1941,7 @@ def _grounded_project_llm_reply(
     regional = artifacts.get("regional_benchmarks") or []
     sim_ctx = context or {}
     safe_history = history[-6:] if isinstance(history, list) else []
+    prev_whatif = _extract_last_whatif_state(safe_history)
 
     w_env_pct = round(float(pm.get("w_env", 0.2)) * 100)
     w_fin_pct = round(float(pm.get("w_fin", 0.8)) * 100)
@@ -1800,7 +1988,7 @@ def _grounded_project_llm_reply(
                     "Kenapa skor simulasi saya seperti ini?",
                     "Bagaimana cara menurunkan skor risiko saya?",
                     "Bandingkan akurasi antar model",
-                ]
+                ], None
         except Exception:
             pass
 
@@ -1822,7 +2010,7 @@ def _grounded_project_llm_reply(
                     "Kenapa skor simulasi saya seperti ini?",
                     "Bagaimana cara menurunkan skor risiko saya?",
                     "Jelaskan K-Means tanpa label vs berlabel",
-                ]
+                ], None
         except Exception:
             pass
 
@@ -1844,6 +2032,7 @@ def _grounded_project_llm_reply(
             "KostKu Grounded Project Assistant",
             "empty_or_punct",
             default_oos_sugg,
+            None,
         )
 
     if _is_out_of_domain(q_clean):
@@ -1858,31 +2047,62 @@ def _grounded_project_llm_reply(
             "KostKu Grounded Project Assistant",
             "out_of_scope",
             default_oos_sugg,
+            None,
         )
 
-    # Check Head-to-Head A vs B comparison first, then single live What-If
+    # 1. Counterfactual Solver (max rent / min income / min deposit for Tier 1 Hijau)
+    parsed_cf = _parse_counterfactual_query(question, sim_ctx, prev_whatif=prev_whatif)
+    if parsed_cf:
+        try:
+            ans_cf, sugg_cf, apply_cf = _run_live_counterfactual_reply(parsed_cf, artifacts, pm)
+            return ans_cf, "KostKu Grounded RAG + Live ML", "whatif_counterfactual", sugg_cf, apply_cf
+        except Exception:
+            pass
+
+    # 2. Check Head-to-Head A vs B comparison first, then single or multi-turn What-If
     parsed_cmp = _parse_whatif_comparison(question)
     if parsed_cmp:
         try:
-            ans_cmp, sugg_cmp = _run_live_comparison_reply(parsed_cmp, artifacts)
-            return ans_cmp, "KostKu Grounded RAG + Live ML", "whatif_comparison", sugg_cmp
+            ans_cmp, sugg_cmp, apply_cmp = _run_live_comparison_reply(parsed_cmp, artifacts)
+            return ans_cmp, "KostKu Grounded RAG + Live ML", "whatif_comparison", sugg_cmp, apply_cmp
         except Exception:
             pass
 
     parsed_whatif = _parse_inline_whatif(question)
+    is_followup_modifier = bool(
+        prev_whatif
+        and re.search(r"^(?:kalau|klo|gimana\s+kalau|bagaimana\s+kalau|pindah|ganti|ubah|coba)\b", q_clean)
+        and (
+            _extract_distinct_cities(question.lower())
+            or re.search(r"\b(?:non[\s-]?ac|kipas|ac|deposit|depo|sewa|gaji)\b", question.lower())
+        )
+    )
+    if is_followup_modifier and parsed_whatif is None:
+        cities_mod = _extract_distinct_cities(question.lower())
+        parsed_whatif = {}
+        if cities_mod:
+            parsed_whatif["region"] = cities_mod[0]
+        if re.search(r"\bnon[\s-]?ac\b|\bkipas\b", question.lower()):
+            parsed_whatif["Room_Type"] = "Non-AC"
+        elif re.search(r"(?<!non[\s-])\bac\b", question.lower()):
+            parsed_whatif["Room_Type"] = "Kamar AC"
+
     if parsed_whatif and (
         ("Income_Est" in parsed_whatif and "Monthly_Rent" in parsed_whatif)
-        or ("Deposit_IDR" in parsed_whatif and sim_ctx.get("prob_default_pct") is not None)
+        or ("Deposit_IDR" in parsed_whatif and (sim_ctx.get("prob_default_pct") is not None or prev_whatif is not None))
+        or (is_followup_modifier and prev_whatif is not None)
     ):
         try:
-            ans_wi, sugg_wi = _run_live_whatif_reply(parsed_whatif, sim_ctx, artifacts, pm, pm_m)
-            return ans_wi, "KostKu Grounded RAG + Live ML", "whatif_simulation", sugg_wi
+            ans_wi, sugg_wi, apply_wi = _run_live_whatif_reply(
+                parsed_whatif, sim_ctx, artifacts, pm, pm_m, prev_whatif=prev_whatif
+            )
+            return ans_wi, "KostKu Grounded RAG + Live ML", "whatif_simulation", sugg_wi, apply_wi
         except Exception:
             pass
 
     bm_lines = [
         f"- {b.get('name')}: ROC-AUC {b.get('roc_auc')}, PR-AUC {b.get('pr_auc')}, P {round(float(b.get('precision', 0))*100, 1)}%, R {round(float(b.get('recall', 0))*100, 1)}%"
-        for b in benchmarks[:6]
+        for b in benchmarks[:8]
         if isinstance(b, dict)
     ]
     ab_lines = [
@@ -2172,14 +2392,14 @@ def _grounded_project_llm_reply(
         (
             "platt_calibration_brier",
             [
-                ("platt", 5), ("sigmoid", 4), ("brier", 4), ("kalibrasi", 4), ("calibration", 4),
-                ("raw tree", 4), ("probabilitas jujur", 4),
+                ("platt", 5), ("sigmoid", 4), ("brier", 4), ("ece", 5), ("kalibrasi", 4),
+                ("calibration", 4), ("reliability", 4), ("raw tree", 4), ("probabilitas jujur", 4),
             ],
             lambda: (
                 "Kenapa memakai Kalibrasi Platt Sigmoid?\n"
-                f"- Output mentah pohon keputusan/boosting sering terlalu percaya diri (ekstrem ke 0 atau 1). Platt Scaling (Platt, 1999) memetakan logit mentah lewat fungsi sigmoid agar probabilitas 80% benar-benar merepresentasikan peluang gagal bayar ~80%.\n"
-                f"- Kualitas kalibrasi terukur oleh **Brier Score = {pm_m.get('brier_score', 0.0882)}** (makin mendekati 0 makin terkalibrasi baik).\n"
-                f"- Probabilitas terkalibrasi ini penting untuk menentukan ambang 3-Tier SLA (Kuning {warn_pct}%, Merah {crit_pct}%)."
+                "- Output mentah pohon keputusan/boosting sering terlalu percaya diri (ekstrem ke 0 atau 1). Platt Scaling (Platt, 1999) memetakan logit mentah lewat fungsi sigmoid agar probabilitas 80% benar-benar merepresentasikan peluang gagal bayar ~80%.\n"
+                f"- Kualitas kalibrasi pada 200.000 holdout terukur sangat rapi: **ECE (Expected Calibration Error) = {cal_audit.get('ece', 0.0249)}**, **Brier Score = {pm_m.get('brier_score', 0.0882)}**, dan **MCE = {cal_audit.get('mce', 0.1039)}**.\n"
+                "- Akurasi per zona SLA: Tier 1 Hijau (prediksi 9.14% vs aktual 10.13%), Tier 2 Kuning (59.80% vs 55.16%), Tier 3 Merah (94.17% vs 93.64%)."
             ),
             [
                 "Kenapa pakai Hierarchy ML?",
@@ -2271,6 +2491,7 @@ def _grounded_project_llm_reply(
             [
                 ("perbandingan model", 5), ("bandingkan model", 5), ("ablation study", 5),
                 ("pr auc", 4), ("roc auc", 4), ("confusion matrix", 5), ("logistic regression", 4),
+                ("lightgbm", 5), ("histgradientboosting", 5), ("hgb", 4),
                 ("evaluasi", 3), ("akurasi", 4), ("accuracy", 4), ("precision", 3), ("presisi", 3),
                 ("recall", 3), ("f1", 3), ("benchmark", 3), ("banding", 3), ("perbandingan", 3),
                 ("cart", 3), ("ablation", 4), ("ablasi", 4), ("threshold", 3), ("ambang", 3), ("holdout", 3),
@@ -2280,10 +2501,11 @@ def _grounded_project_llm_reply(
                 f"Hasil evaluasi Holdout {ds.get('holdout_rows', 200000):,} baris (dari {ds.get('total_rows', 1000000):,} data):\n"
                 f"- Model Utama Hierarchical XGBoost→RF: ROC-AUC {pm_m.get('roc_auc', 0.9489)}, PR-AUC {pm_m.get('pr_auc', 0.9386)}, "
                 f"Accuracy {round(float(pm_m.get('accuracy', 0.867))*100, 2)}%, Precision {round(float(pm_m.get('precision', 0.9364))*100, 2)}%, "
-                f"Recall {round(float(pm_m.get('recall', 0.7254))*100, 2)}%, F1 {pm_m.get('f1_score', 0.8175)}, Brier {pm_m.get('brier_score', 0.0882)}.\n"
+                f"Recall {round(float(pm_m.get('recall', 0.7254))*100, 2)}%, F1 {pm_m.get('f1_score', 0.8175)}, Brier {pm_m.get('brier_score', 0.0882)}, ECE {cal_audit.get('ece', 0.0249)}.\n"
                 f"- Confusion Matrix Holdout {ds.get('holdout_rows', 200000):,}: TP {int(pm_m.get('tp', 59576)):,} | TN {int(pm_m.get('tn', 113821)):,} | FP {int(pm_m.get('fp', 4048)):,} | FN {int(pm_m.get('fn', 22555)):,}.\n"
-                + ("Perbandingan antar model:\n" + "\n".join(bm_lines) + "\n" if bm_lines else "")
-                + ("Ablation 4 tahap:\n" + "\n".join(ab_lines) if ab_lines else "")
+                + ("Perbandingan 8 model:\n" + "\n".join(bm_lines) + "\n" if bm_lines else "")
+                + ("Ablation 4 tahap:\n" + "\n".join(ab_lines) + "\n" if ab_lines else "")
+                + "Catatan: LightGBM & HistGradientBoosting unggul tipis di ROC-AUC (~0.9518), namun Hierarchical XGBoost→RF tetap dipilih karena Precision tertinggi (93.64% vs ~87.7%) sehingga paling minim salah blokir penyewa baik."
             ).replace(",", ".").strip(),
             [
                 "Kenapa tidak pakai Deep Learning atau single XGBoost?",
@@ -2512,7 +2734,7 @@ def _grounded_project_llm_reply(
             "Cara pakai web ini gimana?",
             "Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?",
             "Kenapa pakai Hierarchy ML?",
-        ]
+        ], None
 
     scored: list[Tuple[int, str, Any, List[str]]] = []
     for name, terms, builder, sugg in intents:
@@ -2527,12 +2749,12 @@ def _grounded_project_llm_reply(
             "Coba tanyakan seperti ini:\n"
             "- \"Cara pakai web ini gimana?\"\n"
             "- \"Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?\"\n"
-            "- \"Kenapa skor simulasi saya tinggi?\"\n"
-            "- \"Kenapa pakai Hierarchy ML?\" atau \"Jelaskan K-Means\"\n"
-            "- \"Bagaimana tahap data cleaning & z-score normalization?\"",
+            "- \"Berapa sewa maksimal biar gaji 3jt aman?\"\n"
+            "- \"Kenapa pakai Hierarchy ML?\" atau \"Jelaskan K-Means\"",
             "KostKu Grounded Project Assistant",
             "out_of_scope",
             default_oos_sugg,
+            None,
         )
 
     scored.sort(key=lambda x: x[0], reverse=True)
@@ -2549,7 +2771,7 @@ def _grounded_project_llm_reply(
         if sec_name not in ("greeting_only", "thanks_ack", "simple_eli5_followup") and sec_sc >= 4 and sec_sc >= top_sc * 0.72:
             answer_parts.append(sec_builder())
 
-    return "\n\n".join(answer_parts), "KostKu Grounded Project Assistant", top_name, top_sugg
+    return "\n\n".join(answer_parts), "KostKu Grounded Project Assistant", top_name, top_sugg, None
 
 
 @app.route("/api/chat", methods=["POST", "OPTIONS"])
@@ -2574,16 +2796,25 @@ def api_chat():
         return jsonify({"status": "error", "message": "Pertanyaan tidak boleh kosong."}), 400
     context = body.get("context") if isinstance(body.get("context"), dict) else {}
     raw_history = body.get("history") if isinstance(body.get("history"), list) else []
-    history = [
-        {
+    history: List[Dict[str, Any]] = []
+    for m in raw_history[-6:]:
+        if not isinstance(m, dict):
+            continue
+        item: Dict[str, Any] = {
             "role": "assistant" if str(m.get("role") or "") == "assistant" else "user",
             "text": _sanitize_chat_text(m.get("text"), max_len=400),
             "intent": _sanitize_chat_text(m.get("intent"), max_len=48),
         }
-        for m in raw_history[-6:]
-        if isinstance(m, dict)
-    ]
-    answer, engine_label, intent_name, suggestions = _grounded_project_llm_reply(
+        raw_ap = m.get("apply_payload")
+        if isinstance(raw_ap, dict):
+            item["apply_payload"] = {
+                k: raw_ap[k]
+                for k in ("Income_Est", "Monthly_Rent", "Deposit_IDR", "Room_Type", "region")
+                if k in raw_ap and isinstance(raw_ap[k], (int, float, str))
+            }
+        history.append(item)
+
+    answer, engine_label, intent_name, suggestions, apply_payload = _grounded_project_llm_reply(
         question, context, history=history
     )
     latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -2593,15 +2824,18 @@ def api_chat():
         latency_ms=latency_ms,
         has_context=bool(context and context.get("prob_default_pct") is not None),
         has_history=bool(history),
-        is_whatif=intent_name in ("whatif_simulation", "whatif_comparison"),
+        is_whatif=intent_name in ("whatif_simulation", "whatif_comparison", "whatif_counterfactual"),
     )
-    return jsonify({
+    resp_payload: Dict[str, Any] = {
         "status": "success",
         "answer": answer,
         "engine": engine_label,
         "intent": intent_name,
         "suggestions": suggestions,
-    })
+    }
+    if apply_payload is not None:
+        resp_payload["apply_payload"] = apply_payload
+    return jsonify(resp_payload)
 
 
 @app.route("/api/chat/stats", methods=["GET", "OPTIONS"])

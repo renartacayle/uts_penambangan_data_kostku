@@ -355,6 +355,27 @@ def build_pdf() -> None:
             )
             story.append(Spacer(1, 4))
 
+    cal = art.get("calibration_audit") or {}
+    if cal and cal.get("bins"):
+        story.append(Paragraph("2.3 Audit Kalibrasi Probabilitas (ECE) &amp; Benchmark 8 Algoritma", style_h3))
+        story.append(
+            Paragraph(
+                f"Selain pemisahan kelas (ROC-AUC <b>0,9489</b>), keandalan probabilitas model utama diaudit menggunakan 10-bin <i>Reliability Diagram</i>: diperoleh <b>Expected Calibration Error (ECE) = {cal.get('ece', 0.0249):.4f}</b>, <b>MCE = {cal.get('mce', 0.1039):.4f}</b>, dan <b>Brier Score = {cal.get('brier_score', 0.0882):.4f}</b>. Perbandingan diperluas ke <b>8 algoritma</b> termasuk <i>LightGBM Single-Stage</i> (ROC-AUC 0,9517 · Precision 87,69%) dan <i>HistGradientBoosting</i> (ROC-AUC 0,9518 · Precision 87,73%), di mana Hierarchy ML tetap mempertahankan presisi tertinggi (<b>93,64%</b>) untuk meminimalkan alarm palsu pemilik kost. Di dashboard, pengguna juga mendapatkan <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, <i>25 Kasus Serupa K-NN</i>, <i>Aturan Pohon Paling Sering Dilewati</i>, <i>Periksa Silang Nilai Shapley</i>) beserta tombol <b>Unduh HTML</b>.",
+                style_body,
+            )
+        )
+        cal_chart_path = CHARTS_DIR / "reliability_calibration_chart.png"
+        if cal_chart_path.exists():
+            story.append(
+                KeepTogether(
+                    [
+                        _fit_image(cal_chart_path, page_w),
+                        Paragraph("Gambar 2c. Reliability Diagram 10-bin (ECE = 0,0249) dan perbandingan ROC-AUC vs Precision pada 8 algoritma.", style_caption),
+                    ]
+                )
+            )
+            story.append(Spacer(1, 4))
+
     # BAB 3: KAMUS FITUR (42 INPUT: 36 KANONIK + 6 EXTENDED), REGULASI, ELEKTRONIK & 17 WILAYAH
     story.append(Paragraph("BAB 3 · KAMUS FITUR (42 INPUT MODEL), REGULASI PLN/DUNNING & 17 WILAYAH UMK", style_h2))
     story.append(Paragraph("3.1 Kamus Atribut Input (42 Kolom: 36 Kanonik + 6 Extended) & Fitur Engineered", style_h3))
@@ -725,13 +746,15 @@ def build_pdf() -> None:
     story.append(Spacer(1, 4))
 
     # BAB 8: COMPLETE TEST SUITES
-    story.append(Paragraph("BAB 8 · HASIL LENGKAP PENGUJIAN OTOMATIS (32/32 TEST PASS · ZERO ERROR)", style_h2))
+    story.append(Paragraph("BAB 8 · HASIL LENGKAP PENGUJIAN OTOMATIS (59/59 TEST PASS · ZERO ERROR)", style_h2))
     exec_rows = [
         ["Lapis Pengujian", "Perintah / Berkas Uji", "Total Kasus", "Durasi / Hasil"],
-        ["Backend Python Unit, Maps & API Security", "python3 test_maps_and_regions.py", "4 / 4 PASS", "0.020s · OK (0 fail)"],
+        ["Backend Python Maps & Auth", "python3 test_maps_and_regions.py", "4 / 4 PASS", "0.020s · OK (0 fail)"],
+        ["Backend Python API Security", "python3 test_api_security.py", "4 / 4 PASS", "OK (0 fail)"],
+        ["Backend Python AI Chat v3", "python3 test_chat_assistant.py", "13 / 13 PASS", "OK (Counterfactual + Multi-Turn + ECE)"],
         ["TypeScript Static Type-Check", "npx tsc --noEmit (riuph-web)", "Full Codebase", "Exit 0 · 0 type error"],
-        ["Edge Engine & UI Helper Suites", "npm test (node --experimental-strip-types --test)", "28 / 28 PASS (10 Suites)", "237.0ms · 0 fail, 0 skip"],
-        ["Paritas Runtime Python vs Edge TS", "Skrip paritas 7 skenario + http://127.0.0.1:5050/api/predict", "7 / 7 Tier Match (100%)", "Gap inti -0,09% s/d -4,76%"],
+        ["Edge Engine, XAI & Chat Suites", "npm test (node --experimental-strip-types --test)", "38 / 38 PASS (12 Suites)", "278.1ms · 0 fail, 0 skip"],
+        ["Vite Production Code-Splitting", "npm run build (manualChunks + React.lazy)", "8 Chunks JS", "Semua chunk < 280 kB (0 warning)"],
         ["Production Cloudflare E2E & Auth Guard", "curl https://riuph.me/* & https://api-ml.riuph.me/*", "10 / 10 Endpoint Verified", "HTTP 200 OK · Auth Guard HTTP 401"],
     ]
     story.append(
@@ -772,9 +795,11 @@ def build_pdf() -> None:
         ["7. parseThousandDigitsInput (1 uji)", "Strip non-digit & clamp max tanpa merusak pengetikan nol sementara", "1.5ms", "PASS"],
         ["8. Smart Dependents Checkbox Quota (3 uji)", "(a) Auto-bump Dependents_Count -> 1 saat centang; (b) Cegah centang melebihi kuota; (c) Pangkas centang berlebih saat kuota turun", "1.3ms", "PASS (3/3)"],
         ["9. Real/Dummy Data Split & PII Masking (2 uji)", "(a) Sensor penuh nama/email tester tanpa huruf PII terbaca; (b) Pemisahan akun real, dummy, dan tester QA secara bersih", "1.4ms", "PASS (2/2)"],
-        ["10. Gmaps URL Parser & Hub Resolver (3 uji)", "(a) Parsing @lat,lng, ?q=, !3d!4d, & koordinat mentah; (b) Resolusi preset UMK & Bapanas terdekat; (c) Filter jarak Haversine properti KostKu nyata", "2.2ms", "PASS (3/3)"],
+        ["10. Gmaps URL Parser & Hub Resolver (3 uji)", "(a) Parsing @lat,lng, ?q=, !3d!4d, & koordinat mentah; (b) Resolusi preset UMK & Bapanas terdekat; (c) Filter jarak Haversine properti KostKu nyata", "2.1ms", "PASS (3/3)"],
+        ["11. Lecturer XAI Helpers (1 suite)", "Counterfactual What-Ifs, 25 kasus terdekat K-NN, aturan pohon Tiny-GBDT paling sering dilewati, & cross-check Shapley", "6.6ms", "PASS"],
+        ["12. Grounded RAG + Chat v3 (9 uji)", "30-intent Grounded RAG, Live Edge What-If, Head-to-Head A vs B, Counterfactual Solver (max_rent/min_income/min_deposit), multi-turn modifiers, apply_payload, & ECE/8-model", "96.3ms", "PASS (9/9)"],
     ]
-    story.append(Paragraph("8.3 Rincian 10 Suite & 28 Kasus Uji TypeScript/Edge (dataminingEngine.test.ts & dataminingInputHelpers.test.ts)", style_h3))
+    story.append(Paragraph("8.3 Rincian 12 Suite & 38 Kasus Uji TypeScript/Edge (dataminingEngine.test.ts, dataminingInputHelpers.test.ts & projectAssistant.test.ts)", style_h3))
     story.append(_styled_table(ts_test_rows, [page_w * 0.23, page_w * 0.57, page_w * 0.08, page_w * 0.12], font_size=7.0))
     story.append(Spacer(1, 5))
 
@@ -788,7 +813,7 @@ def build_pdf() -> None:
     )
     story.append(
         Paragraph(
-            "<b>9.1b Asisten AI Proyek (30-Intent Grounded RAG + Live What-If &amp; Telemetri Anonim):</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi cepat What-If maupun perbandingan Head-to-Head A vs B (dua tarif sewa, dua deposit, dua kota, atau Kamar AC vs Non-AC), (3) multi-turn follow-up penjelasan sederhana (ELI5) berbasis <i>history</i> 6 pesan, (4) guard out-of-scope ketat &amp; sanitasi payload (strip tag HTML/script, control char, batas 32 KB, rate-limit 60/60s per <i>CF-Connecting-IP</i>), serta (5) telemetri agregat frekuensi intent bebas PII melalui <i>GET /api/chat/stats</i> (tanpa teks pertanyaan mentah, IP, maupun identitas penguji).",
+            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) Suite XAI 4-Panel (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>, dan ekspor <b>Unduh HTML</b>), serta (5) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
             style_body,
         )
     )

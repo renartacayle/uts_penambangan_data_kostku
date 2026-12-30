@@ -41,7 +41,7 @@ from fetch_real_sources import (
 import xgboost as xgb
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestClassifier
+from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
@@ -2967,6 +2967,16 @@ def evaluate_and_export(
                 random_state=42,
                 eval_metric="logloss",
                 n_jobs=-1,
+            ),
+            0.50,
+        ),
+        (
+            "HistGradientBoosting (Scikit-learn)",
+            HistGradientBoostingClassifier(
+                max_iter=140,
+                max_depth=6,
+                learning_rate=0.06,
+                random_state=42,
             ),
             0.50,
         ),

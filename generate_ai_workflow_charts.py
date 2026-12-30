@@ -439,7 +439,88 @@ def build_kmeans_cluster_chart() -> None:
     _save_both(fig, "kmeans_clusters_chart.png")
 
 
+def build_reliability_calibration_chart() -> None:
+    """Generate 10-bin Reliability Diagram (ECE) + 8-Model ROC-AUC vs Precision comparison."""
+    import json
+    from matplotlib.gridspec import GridSpec
+
+    base_dir = Path(__file__).resolve().parent
+    art_path = base_dir / "model_artifacts.json"
+    if not art_path.exists():
+        art_path = base_dir / "datamining_artifacts.json"
+    if not art_path.exists():
+        return
+    with open(art_path, "r", encoding="utf-8") as f:
+        art = json.load(f)
+
+    cal = art.get("calibration_audit") or {}
+    bins = cal.get("bins") or []
+    benchmarks = art.get("benchmarks") or []
+    if not bins or not benchmarks:
+        return
+
+    fig = plt.figure(figsize=(12.2, 5.2), dpi=180)
+    gs = GridSpec(1, 2, width_ratios=[1.0, 1.25], wspace=0.28, left=0.06, right=0.97, top=0.83, bottom=0.14)
+
+    # Panel 1: 10-Bin Reliability Diagram
+    ax1 = fig.add_subplot(gs[0, 0])
+    xs = [b["mean_predicted_prob"] for b in bins]
+    ys = [b["empirical_default_rate"] for b in bins]
+    ax1.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8", linewidth=1.2, label="Kalibrasi Sempurna (y = x)")
+    ax1.plot(xs, ys, marker="o", color="#1D4ED8", linewidth=2.2, markersize=6, label="Hierarchy ML (XGBoost + RF)")
+    for b in bins:
+        ax1.annotate(
+            f"{b['count']:,}",
+            (b["mean_predicted_prob"], b["empirical_default_rate"]),
+            textcoords="offset points",
+            xytext=(0, 7),
+            ha="center",
+            fontsize=6.8,
+            color="#475569",
+        )
+    ece = cal.get("ece", 0.0249)
+    mce = cal.get("mce", 0.1039)
+    brier = cal.get("brier_score", 0.0882)
+    ax1.set_title(
+        f"1. Reliability Diagram (10-Bin Holdout)\nECE = {ece:.4f} · MCE = {mce:.4f} · Brier = {brier:.4f}",
+        fontsize=9.8,
+        fontweight="bold",
+    )
+    ax1.set_xlabel("Mean Predicted Probability")
+    ax1.set_ylabel("Empirical Default Rate")
+    ax1.set_xlim(0, 1.02)
+    ax1.set_ylim(0, 1.05)
+    ax1.grid(True, linestyle="--", alpha=0.5)
+    ax1.legend(loc="upper left", fontsize=7.8, frameon=True)
+
+    # Panel 2: 8-Model ROC-AUC vs Precision Comparison
+    ax2 = fig.add_subplot(gs[0, 1])
+    names = [b["name"].replace(" (Scikit-learn)", "").replace(" (Level-1 XGB -> Meta RF)", "") for b in benchmarks]
+    rocs = [b["roc_auc"] * 100.0 for b in benchmarks]
+    precs = [b["precision"] * 100.0 for b in benchmarks]
+    y_pos = np.arange(len(names))
+    h = 0.36
+    bars1 = ax2.barh(y_pos + h / 2, rocs, height=h, color="#2563EB", label="ROC-AUC (%)")
+    bars2 = ax2.barh(y_pos - h / 2, precs, height=h, color="#10B981", label="Precision (%)")
+    for bar, v in zip(bars1, rocs):
+        ax2.text(v + 0.5, bar.get_y() + bar.get_height() / 2, f"{v:.2f}%", va="center", ha="left", fontsize=7.2)
+    for bar, v in zip(bars2, precs):
+        ax2.text(v + 0.5, bar.get_y() + bar.get_height() / 2, f"{v:.2f}%", va="center", ha="left", fontsize=7.2)
+    ax2.set_yticks(y_pos)
+    ax2.set_yticklabels(names, fontsize=7.8)
+    ax2.invert_yaxis()
+    ax2.set_xlim(50, 104)
+    ax2.set_xlabel("Skor Evaluasi Holdout (%)")
+    ax2.set_title("2. Benchmark 8 Algoritma (ROC-AUC vs Precision)", fontsize=9.8, fontweight="bold")
+    ax2.grid(axis="x", linestyle="--", alpha=0.5)
+    ax2.legend(loc="lower right", fontsize=7.8, frameon=True)
+
+    fig.suptitle("Audit Kalibrasi Probabilitas (ECE) & Perbandingan 8 Model Klasifikasi", fontsize=12.2, fontweight="bold", y=0.96)
+    _save_both(fig, "reliability_calibration_chart.png")
+
+
 if __name__ == "__main__":
     build_architecture_flowchart()
     build_training_and_thinking_chart()
     build_kmeans_cluster_chart()
+    build_reliability_calibration_chart()
