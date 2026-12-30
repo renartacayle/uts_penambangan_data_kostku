@@ -1010,7 +1010,7 @@ def build_pdf() -> None:
     )
     story.append(
         Paragraph(
-            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) Suite XAI 4-Panel (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>, dan ekspor <b>Unduh HTML</b>), serta (5) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
+            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>), <b>Macro Shock Stress-Test</b> (3 skenario kejutan inflasi pangan, kurs USD/IDR, IHSG, dan suhu), <b>Kurva Sensitivitas Risiko (ICE/PDP 10%–80%)</b>, serta ekspor <b>Unduh HTML</b> &amp; ringkasan WhatsApp, (5) <b>Simulator Cost-Benefit Threshold Rupiah</b> (<i>Cost-Sensitive Learning</i>, Elkan 2001) di tab Evaluasi &amp; Diagnostics untuk mencari threshold optimal <i>τ*</i>, (6) <b>Template &amp; Ekspor Batch CSV Multi-Domain</b>, serta (7) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
             style_body,
         )
     )
@@ -1039,6 +1039,7 @@ def build_pdf() -> None:
         "14. MacQueen, J. (1967). <i>Some Methods for Classification and Analysis of Multivariate Observations</i>. Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability, 1, 281–297.",
         "15. Platt, J. C. (1999). <i>Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods</i>. Advances in Large Margin Classifiers, 61–74.",
         "16. Wolpert, D. H. (1992). <i>Stacked Generalization</i>. Neural Networks, 5(2), 241–259.",
+        "17. Elkan, C. (2001). <i>The Foundations of Cost-Sensitive Learning</i>. Proceedings of the 17th International Joint Conference on Artificial Intelligence (IJCAI), 973–978.",
     ]
     for r in refs:
         story.append(Paragraph(r, style_ref))

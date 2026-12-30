@@ -2991,6 +2991,26 @@ def evaluate_and_export(
             0.50,
         ),
     ]
+    try:
+        import lightgbm as lgb
+
+        baselines.insert(
+            3,
+            (
+                "LightGBM Single-Stage",
+                lgb.LGBMClassifier(
+                    n_estimators=140,
+                    max_depth=6,
+                    learning_rate=0.06,
+                    random_state=42,
+                    n_jobs=-1,
+                    verbose=-1,
+                ),
+                0.50,
+            ),
+        )
+    except Exception:
+        pass
 
     model_benchmarks: List[Dict[str, Any]] = [
         {
@@ -3669,6 +3689,83 @@ def evaluate_and_export(
         "guest_night_fee_idr": int(KOSTKU_GUEST_NIGHT_FEE_IDR),
         "kostku_policy_basis": "Kebijakan Dunning & Operasional Aplikasi KostKu (dunningSettings.gracePeriodDays=2, dailyLateFee=Rp 5.000, guestLogs=Rp 25.000/mlm)",
     }
+    # 10-Bin Reliability Calibration Audit & Stratified 200-row Reference Cohort
+    y_true_arr = np.asarray(y_test.values, dtype=int)
+    p_arr = np.asarray(y_prob_hier, dtype=float)
+    cal_bins: List[Dict[str, Any]] = []
+    ece_val = 0.0
+    mce_val = 0.0
+    n_hold = max(1, len(y_true_arr))
+    for b_idx in range(10):
+        lo = b_idx / 10.0
+        hi = (b_idx + 1) / 10.0
+        mask = (p_arr >= lo) & (p_arr <= hi if b_idx == 9 else p_arr < hi)
+        cnt = int(mask.sum())
+        if cnt > 0:
+            mp = float(p_arr[mask].mean())
+            er = float(y_true_arr[mask].mean())
+            gap = abs(mp - er)
+            ece_val += (cnt / n_hold) * gap
+            mce_val = max(mce_val, gap)
+        else:
+            mp = round((lo + hi) / 2.0, 4)
+            er = 0.0
+        cal_bins.append({
+            "bin_label": f"{int(lo*100)}-{int(hi*100)}%",
+            "count": cnt,
+            "mean_predicted_prob": round(mp, 4),
+            "empirical_default_rate": round(er, 4),
+        })
+
+    tier_cal_specs = [
+        ("Tier 1 · Aman (Hijau)", p_arr < t_warn),
+        ("Tier 2 · Waspada (Kuning)", (p_arr >= t_warn) & (p_arr < hier_model.high_precision_threshold)),
+        ("Tier 3 · Kritis (Merah)", p_arr >= hier_model.high_precision_threshold),
+    ]
+    tier_calibration: List[Dict[str, Any]] = []
+    for t_name, t_mask in tier_cal_specs:
+        t_cnt = int(t_mask.sum())
+        tier_calibration.append({
+            "tier": t_name,
+            "count": t_cnt,
+            "share_pct": round(t_cnt / n_hold * 100.0, 2),
+            "mean_predicted_pct": round(float(p_arr[t_mask].mean() * 100.0), 2) if t_cnt else 0.0,
+            "empirical_default_pct": round(float(y_true_arr[t_mask].mean() * 100.0), 2) if t_cnt else 0.0,
+        })
+
+    calibration_audit = {
+        "holdout_rows": int(len(y_true_arr)),
+        "ece": round(ece_val, 4),
+        "mce": round(mce_val, 4),
+        "brier_score": round(float(hier_metrics["brier_score"]), 4),
+        "bins": cal_bins,
+        "tier_calibration": tier_calibration,
+    }
+
+    rng_cohort = np.random.default_rng(42)
+    pos_idx = np.where(y_true_arr == 1)[0]
+    neg_idx = np.where(y_true_arr == 0)[0]
+    n_pos_pick = min(82, len(pos_idx))
+    n_neg_pick = min(200 - n_pos_pick, len(neg_idx))
+    picked_idx = np.concatenate([
+        rng_cohort.choice(pos_idx, size=n_pos_pick, replace=False),
+        rng_cohort.choice(neg_idx, size=n_neg_pick, replace=False),
+    ])
+    X_te_reset = X_te_eng.reset_index(drop=True)
+    reference_cohort: List[Dict[str, Any]] = []
+    for r_i in picked_idx:
+        row = X_te_reset.iloc[int(r_i)]
+        reference_cohort.append({
+            "inc": int(round(float(row.get("Income_Est", 0)))),
+            "rent": int(round(float(row.get("Monthly_Rent", 0)))),
+            "dep": int(round(float(row.get("Deposit_IDR", 0)))),
+            "bti": round(float(row.get("Bill_to_Income_Ratio", 0)), 3),
+            "dpd": int(round(float(row.get("Days_Past_Due", 0)))),
+            "late": int(round(float(row.get("Late_History_Count", 0)))),
+            "cash": int(round(float(row.get("Discretionary_Cash", 0)))),
+            "s": int(y_true_arr[int(r_i)]),
+        })
+
     artifacts: Dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "dataset_source": source_label,
@@ -3712,6 +3809,8 @@ def evaluate_and_export(
         "correlation_audit": correlation_audit,
         "kostku_db_backtest": kostku_db_backtest,
         "kmeans_clusters": compute_kmeans_cluster_summary(df),
+        "calibration_audit": calibration_audit,
+        "reference_cohort": reference_cohort,
     }
 
     if save_artifacts:
