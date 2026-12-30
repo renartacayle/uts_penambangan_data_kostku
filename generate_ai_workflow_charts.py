@@ -137,7 +137,7 @@ def _arrow(
 
 
 def build_architecture_flowchart() -> None:
-    fig, ax = plt.subplots(figsize=(15.5, 9.6))
+    fig, ax = plt.subplots(figsize=(15.6, 10.0), dpi=180)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
@@ -145,21 +145,20 @@ def build_architecture_flowchart() -> None:
     # Header
     ax.text(
         0.5,
-        0.972,
-        "FLOWCHART END-TO-END CARA KERJA AI KOSTKU (INPUT -> PREPROCESSING -> DUAL-MODE THINKING -> OUTPUT)",
+        0.974,
+        "ARSITEKTUR END-TO-END AI KOSTKU MULTI-DOMAIN (42 INPUT -> 61 FITUR -> HIERARCHICAL 3-LEVEL -> XAI & 3-TIER SLA)",
         ha="center",
         va="center",
-        fontsize=12.0,
+        fontsize=11.6,
         fontweight="bold",
         color="#0F172A",
     )
 
-    # Place band badges cleanly on left/right so no cross-band arrows touch header text
     bands = [
-        (0.765, 0.175, "#EFF6FF", "#93C5FD", "LAPIS 1 · INPUT MULTI-SUMBER (36 KOLOM KANONIK)", 0.025),
-        (0.505, 0.220, "#F8FAFC", "#CBD5E1", "LAPIS 2 · VALIDASI, FEATURE ENGINEERING (58 FITUR) & ROUTER ANTI-LEAKAGE", 0.025),
-        (0.205, 0.260, "#F0FDF4", "#86EFAC", "LAPIS 3 · MESIN THINKING DUAL-MODE (PYTHON HIRARKI vs EDGE TINY-GBDT)", 0.025),
-        (0.015, 0.155, "#FFF7ED", "#FDBA74", "LAPIS 4 · OUTPUT SKOR RISIKO, EXPLAINABILITY & CLOSED-LOOP FEEDBACK", 0.025),
+        (0.770, 0.175, "#EFF6FF", "#93C5FD", "LAPIS 1 · INPUT MULTI-SUMBER & MULTI-DOMAIN (42 INPUT MODEL)", 0.025),
+        (0.515, 0.215, "#F8FAFC", "#CBD5E1", "LAPIS 2 · VALIDASI, FEATURE ENGINEERING (61 FITUR) & SMART ROUTER", 0.025),
+        (0.205, 0.268, "#F0FDF4", "#86EFAC", "LAPIS 3 · MESIN THINKING DUAL-MODE (PYTHON HIERARCHY ML vs BROWSER EDGE TINY-GBDT)", 0.025),
+        (0.015, 0.155, "#FFF7ED", "#FDBA74", "LAPIS 4 · EXPLAINABLE AI (XAI), COST-BENEFIT & PRESKRIPTIF 3-TIER SLA", 0.025),
     ]
     for by, bh, bfc, bec, blabel, lx in bands:
         rect = FancyBboxPatch(
@@ -170,7 +169,7 @@ def build_architecture_flowchart() -> None:
             facecolor=bfc,
             edgecolor=bec,
             linewidth=1.1,
-            alpha=0.65,
+            alpha=0.68,
             zorder=0,
         )
         ax.add_patch(rect)
@@ -187,105 +186,116 @@ def build_architecture_flowchart() -> None:
             zorder=6,
         )
 
-    # Lapis 1 boxes (y=0.780, h=0.125)
-    _box(ax, 0.028, 0.780, 0.225, 0.122,
-         "1A. Operasional DB KostKu",
-         "Sewa, Deposit, DPD, Riwayat Telat,\nSmartLock 30h, Komplain, Review,\nTipe Kamar, Kantin & Kerusakan",
-         "#FFFFFF", "#2563EB")
-    _box(ax, 0.270, 0.780, 0.225, 0.122,
+    # Lapis 1 boxes
+    _box(ax, 0.028, 0.785, 0.225, 0.122,
+         "1A. Kewajiban & DB Operasional",
+         "Mode: Sewa Kost / Iuran SPP-IPL / Cicilan DSR\nDeposit/Agunan, DPD, Telat, Kontrak,\nSmartLock 30h, Komplain, Kantin & Review",
+         "#FFFFFF", "#2563EB", title_size=8.6, body_size=7.2)
+    _box(ax, 0.270, 0.785, 0.225, 0.122,
          "1B. Profil & Google Maps",
-         "Pendapatan, Status Kerja, Kontrak,\nResolusi goo.gl / Pin Koordinat ->\n17 Kota Kepgub UMK 2026",
-         "#FFFFFF", "#2563EB")
-    _box(ax, 0.512, 0.780, 0.225, 0.122,
+         "Pendapatan, Status Kerja, Tanggungan,\nResolusi goo.gl / Pin Koordinat ->\n17 Kota Kepgub UMK/UMP 2026",
+         "#FFFFFF", "#2563EB", title_size=8.6, body_size=7.2)
+    _box(ax, 0.512, 0.785, 0.225, 0.122,
          "1C. Telemetri Live Eksternal",
-         "Yahoo & ECB: USD/IDR, IHSG, DXY\nBapanas RI: 7 Pangan (Beras/Telur)\nOpen-Meteo: Suhu & Kelembapan RH",
-         "#FFFFFF", "#0D9488")
-    _box(ax, 0.754, 0.780, 0.218, 0.122,
+         "Yahoo & ECB: USD/IDR, IHSG, DXY, JPY\nBapanas RI: 9+ Pangan (Beras/Telur/Tepung)\nOpen-Meteo: Suhu & Kelembapan RH",
+         "#FFFFFF", "#0D9488", title_size=8.6, body_size=7.2)
+    _box(ax, 0.754, 0.785, 0.218, 0.122,
          "1D. Regulasi & Benchmark",
          "PLN Permen ESDM 7/2024 (kWh),\nGrace Period Dunning (2 Hari),\nWorld Bank CPI & Biaya KHL",
-         "#FFFFFF", "#475569")
+         "#FFFFFF", "#475569", title_size=8.6, body_size=7.2)
 
-    # Lapis 2 boxes (strictly below band title at 0.725-0.014=0.711)
-    _box(ax, 0.032, 0.525, 0.295, 0.155,
-         "2A. Validasi, Sanitasi & Clamping",
-         "Penanganan Missing/Outlier, Non-Kost Auto-Zero\nBill/Income [0,0..3,0] · Rent/Income [0,0..2,5]\nStandarisasi Z-Score Numerik + OHE Kategorikal",
-         "#FFFFFF", "#475569")
-    _box(ax, 0.352, 0.525, 0.340, 0.155,
-         "2B. Engineering Domain & Interaksi (58 Fitur)",
-         "Late_Rent_Interact · Discretionary_Cash · Paid_Ratio\nThermal_AC_Load = kWh*(1 + 0,05*dT + 0,008*dRH)\nMacro_Stress_Idx & Food_Inflation_Pressure",
-         "#FFFFFF", "#1D4ED8")
-    _box(ax, 0.718, 0.532, 0.250, 0.140,
-         "2C. Router Mode Otomatis",
-         "Cek: Sewa > Rp 0 &\nAda Riwayat DB KostKu?\n(Hindari Zero-History Trap)",
-         "#FEF9C3", "#CA8A04", title_color="#854D0E")
+    # Lapis 2 boxes
+    _box(ax, 0.030, 0.535, 0.290, 0.152,
+         "2A. Sanitasi & Anti-Leakage [N x 42]",
+         "SimpleImputer (Median/Modus) · Non-Kost Auto-Zero\nClamping Rasio: Bill/Inc [0..3], Rent/Inc [0..2,5]\nStandardScaler Z-Score & OHE (Fit di 800k Train)",
+         "#FFFFFF", "#475569", title_size=8.6, body_size=7.3)
+    _box(ax, 0.345, 0.535, 0.345, 0.152,
+         "2B. Feature Engineering Domain [N x 61]",
+         "Bill_to_Income / DSR · Discretionary_Cash · Paid_Ratio\nThermal_AC_Load = kWh*(1 + 0,05*dT + 0,008*dRH)\nLate_Rent_Interact · Macro_Stress_Idx · Food_Pressure",
+         "#FFFFFF", "#1D4ED8", title_size=8.6, body_size=7.3)
+    _box(ax, 0.715, 0.540, 0.255, 0.142,
+         "2C. Dual-Mode Router Otomatis",
+         "Cek: Tagihan > Rp 0 &\nAda Histori DB KostKu?\n(Cegah Zero-History Trap)",
+         "#FEF9C3", "#CA8A04", title_color="#854D0E", title_size=8.6, body_size=7.4)
 
-    # Clean straight arrows from Lapis 1 -> Lapis 2 without crossing headers
-    _arrow(ax, 0.140, 0.780, 0.140, 0.684, color="#2563EB")
-    _arrow(ax, 0.382, 0.780, 0.250, 0.684, color="#2563EB")
-    _arrow(ax, 0.624, 0.780, 0.540, 0.684, color="#0D9488")
-    _arrow(ax, 0.863, 0.780, 0.620, 0.684, color="#475569")
-    _arrow(ax, 0.327, 0.602, 0.352, 0.602, color="#1D4ED8")
-    _arrow(ax, 0.692, 0.602, 0.718, 0.602, color="#CA8A04")
+    # Clean vertical/orthogonal Lapis 1 -> Lapis 2 arrows
+    _arrow(ax, 0.140, 0.785, 0.140, 0.690, color="#2563EB")
+    _arrow(ax, 0.382, 0.785, 0.245, 0.690, color="#2563EB")
+    _arrow(ax, 0.624, 0.785, 0.530, 0.690, color="#0D9488")
+    _arrow(ax, 0.863, 0.785, 0.625, 0.690, color="#475569")
+    _arrow(ax, 0.320, 0.611, 0.345, 0.611, color="#1D4ED8", label="[N x 61]", ly_off=0.022)
+    _arrow(ax, 0.690, 0.611, 0.715, 0.611, color="#CA8A04")
 
-    # Lapis 3 boxes (top <= 0.425 so well below Lapis 3 header at 0.451)
-    _box(ax, 0.030, 0.330, 0.195, 0.092,
+    # Lapis 3 boxes
+    _box(ax, 0.028, 0.335, 0.200, 0.095,
          "Level-1A: Env Expert",
-         "XGBoost Makro, Pangan,\nCuaca/AC, SmartLock (w=0,25)",
-         "#FFFFFF", "#0F766E")
-    _box(ax, 0.030, 0.220, 0.195, 0.092,
+         "XGBoost Monotonic (3-Fold OOF)\nMakro, Pangan, Cuaca/AC (w = 0,20)",
+         "#FFFFFF", "#0F766E", title_size=8.5, body_size=7.2)
+    _box(ax, 0.028, 0.222, 0.200, 0.095,
          "Level-1B: Fin Expert",
-         "XGBoost Dunning, DPD, Deposit,\nKas & Tagihan (w=0,75)",
-         "#FFFFFF", "#1D4ED8")
-    _box(ax, 0.260, 0.272, 0.165, 0.105,
-         "Level-2 Soft-Vote\n+ 6 Fitur Meta",
-         "env, fin, soft_vote,\nenv*fin, max, |env-fin|",
-         "#EFF6FF", "#1E40AF")
-    _box(ax, 0.455, 0.272, 0.215, 0.105,
-         "Level-3 Meta-RF / Edge",
-         "Python API: Meta-RF Final\nBrowser Edge: 75-Tree Tiny-GBDT\n(+3 extra_cols · 7/7 Parity)",
-         "#DCFCE7", "#15803D", title_color="#14532D")
+         "XGBoost Monotonic (3-Fold OOF)\nDunning, DPD, Deposit, Kas (w = 0,80)",
+         "#FFFFFF", "#1D4ED8", title_size=8.5, body_size=7.2)
+    _box(ax, 0.258, 0.275, 0.175, 0.108,
+         "Level-2 Meta-Fusion\n[N x 6 Meta-Fitur]",
+         "p_env, p_fin, soft_vote,\np_env*p_fin, max, |p_env-p_fin|",
+         "#EFF6FF", "#1E40AF", title_size=8.4, body_size=7.2)
+    _box(ax, 0.460, 0.240, 0.220, 0.175,
+         "Level-3 Meta-RF + Platt",
+         "Python: Meta-RF + Platt Sigmoid\nAUC 0,9489 · Prec 93,64% · ECE 0,0249\nEdge: 85-Tree Tiny-GBDT Depth-5\n(7/7 Tier Parity vs Python API)",
+         "#DCFCE7", "#15803D", title_color="#14532D", title_size=8.6, body_size=7.2)
 
-    # Cold-Start box
-    _box(ax, 0.705, 0.230, 0.262, 0.180,
+    _box(ax, 0.705, 0.232, 0.265, 0.185,
          "Jalur Cold-Start / Non-Kost (0 DB)",
-         "Platt Monotonic XGBoost (25 Fitur):\nRasio Sewa vs UMK 2026, KHL Bapanas,\nCPI, USD/IDR & IHSG\nEdge: 30-Tree Tiny-GBDT Depth-4\nThreshold Kritis 0,38 · Warn 0,25",
-         "#FFFBEB", "#D97706", title_color="#92400E")
+         "Platt Monotonic XGBoost (31 Fitur):\nRasio Beban vs UMK, KHL Bapanas,\nCPI, USD/IDR, IHSG & Suhu\nAUC 0,8269 · Prec 84,53% · Th 0,62\nEdge: 30-Tree Tiny-GBDT Depth-4",
+         "#FFFBEB", "#D97706", title_color="#92400E", title_size=8.5, body_size=7.2)
 
-    # Clean downward arrows from Router 2C in open center/right zone
-    _arrow(ax, 0.760, 0.532, 0.565, 0.382, color="#15803D", label="YA (Full-DB 36 Fitur)", lx_off=0.0, ly_off=0.015)
-    _arrow(ax, 0.855, 0.532, 0.855, 0.413, color="#D97706", label="TIDAK (0 Histori / Non-Kost)", ly_off=0.008)
-    _arrow(ax, 0.225, 0.376, 0.260, 0.338, color="#0F766E")
-    _arrow(ax, 0.225, 0.266, 0.260, 0.305, color="#1D4ED8")
-    _arrow(ax, 0.425, 0.325, 0.455, 0.325, color="#1E40AF")
+    # Clean Lapis 2 -> Lapis 3 arrows
+    _arrow(ax, 0.755, 0.540, 0.570, 0.418, color="#15803D", label="YA (Full-DB 42 Fitur)", ly_off=0.012)
+    _arrow(ax, 0.855, 0.540, 0.855, 0.420, color="#D97706", label="TIDAK (0 Histori / Non-Kost)", ly_off=0.010)
+    _arrow(ax, 0.228, 0.382, 0.258, 0.342, color="#0F766E")
+    _arrow(ax, 0.228, 0.269, 0.258, 0.310, color="#1D4ED8")
+    _arrow(ax, 0.433, 0.329, 0.460, 0.329, color="#1E40AF")
 
-    # Lapis 4 Output boxes (top at 0.132, well below header at 0.156)
-    _box(ax, 0.032, 0.028, 0.305, 0.104,
-         "4A. Output Probabilitas & Explainability",
-         "Skor Tunggakan P (0%–100%) + Skor Aman (1-P)\nTop Risk Drivers & Protective Drivers per Fitur\nBreakdown Level-1 Env, Level-1 Fin, & Level-3",
-         "#FFFFFF", "#EA580C")
-    _box(ax, 0.358, 0.028, 0.320, 0.104,
-         "4B. Klasifikasi 3-Tier SLA Preskriptif",
-         "Tier 1 Hijau (<18%): Aman / Relasi Terjaga\nTier 2 Kuning (18–80%): Preventif / Split-Payment\nTier 3 Merah (>=80% · Prec 90,07%): Tindak Tegas",
-         "#FFFFFF", "#DC2626")
-    _box(ax, 0.698, 0.028, 0.270, 0.104,
-         "4C. Closed-Loop Ground-Truth Audit",
-         "Simpan Prediksi ke Verification Log\nUpdate Outcome Nyata (/outcome)\nHitung Real-World Accuracy Live",
-         "#FFFFFF", "#7C3AED")
+    # Lapis 4 Output boxes
+    _box(ax, 0.028, 0.028, 0.310, 0.106,
+         "4A. Suite XAI 4-Panel, ICE/PDP & Stress-Test",
+         "Seandainya... · 25 Kasus Serupa · Aturan Pohon · Shapley\nMacro Shock (3 Skenario) · Kurva ICE/PDP (10%–80%)\nEkspor Laporan HTML & Ringkasan WhatsApp",
+         "#FFFFFF", "#EA580C", title_size=8.5, body_size=7.1)
+    _box(ax, 0.358, 0.028, 0.320, 0.106,
+         "4B. 3-Tier SLA & Cost-Benefit (Elkan, 2001)",
+         "Hijau (< 38%): Aman · Kuning (38–80,4%): Preventif\nMerah (>= 80,5% · Prec 93,64%): Eskalasi & Deposit\nSimulator Threshold Optimal tau* (Rupiah/100 Kasus)",
+         "#FFFFFF", "#DC2626", title_size=8.5, body_size=7.1)
+    _box(ax, 0.698, 0.028, 0.272, 0.106,
+         "4C. Asisten AI v3 & Self-Learning Loop",
+         "30-Intent RAG + Counterfactual Solver + Terapkan Form\nMode Sidang UAS 5-Langkah · Batch CSV Multi-Domain\nFeedback Outcome (/outcome) -> Retrain Real-Time",
+         "#FFFFFF", "#7C3AED", title_size=8.5, body_size=7.1)
 
-    _arrow(ax, 0.520, 0.272, 0.200, 0.136, color="#15803D")
-    _arrow(ax, 0.565, 0.272, 0.518, 0.136, color="#15803D")
-    _arrow(ax, 0.836, 0.230, 0.560, 0.136, color="#D97706")
-    _arrow(ax, 0.337, 0.080, 0.358, 0.080, color="#EA580C")
-    _arrow(ax, 0.678, 0.080, 0.698, 0.080, color="#7C3AED")
+    _arrow(ax, 0.515, 0.240, 0.210, 0.138, color="#15803D")
+    _arrow(ax, 0.570, 0.240, 0.520, 0.138, color="#15803D")
+    _arrow(ax, 0.835, 0.232, 0.575, 0.138, color="#D97706")
+    _arrow(ax, 0.338, 0.081, 0.358, 0.081, color="#EA580C")
+    _arrow(ax, 0.678, 0.081, 0.698, 0.081, color="#7C3AED")
 
     _save_both(fig, "ai_architecture_flowchart.png")
 
 
 def build_training_and_thinking_chart() -> None:
-    fig = plt.figure(figsize=(15.8, 7.2))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.05, 1.15], height_ratios=[1.55, 0.72], wspace=0.22, hspace=0.35)
+    import json
+    from collections import defaultdict
 
-    # Panel Kiri Atas: Vertical Training & Distillation Pipeline Flowchart
+    base_dir = Path(__file__).resolve().parent
+    art_path = base_dir / "model_artifacts.json"
+    dom_sums = defaultdict(float)
+    if art_path.exists():
+        with open(art_path, "r", encoding="utf-8") as f:
+            art = json.load(f)
+        for item in art.get("feature_importance", []):
+            dom_sums[item.get("domain", "Lainnya")] += float(item.get("importance_pct", 0))
+
+    fig = plt.figure(figsize=(15.8, 7.4), dpi=180)
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.05, 1.15], height_ratios=[1.55, 0.76], wspace=0.22, hspace=0.36)
+
+    # Panel Kiri: Vertical Training & Distillation Pipeline
     ax_tr = fig.add_subplot(gs[:, 0])
     ax_tr.set_xlim(0, 1)
     ax_tr.set_ylim(0, 1)
@@ -293,15 +303,15 @@ def build_training_and_thinking_chart() -> None:
     ax_tr.set_title("Pipeline Pelatihan 1 Juta Baris & Distilasi Pengetahuan", fontsize=11.0, fontweight="bold", pad=10, color="#0F172A")
 
     steps = [
-        (0.84, "1. Penjangkaran Data Empiris Nyata", "UCI Credit (30k) + Yahoo 5Y + Open-Meteo 5Y +\nBapanas RI + Kepgub UMK 2026 + 2.251 Ledger KostKu", "#EFF6FF", "#2563EB"),
-        (0.69, "2. Sintesis Cohort Terkalibrasi (1.000.000 Baris)", "Default Rate 25,52% · 8% Tail-Stress Makro (IDR 20,5k)\n6% Ekor Sewa Tinggi + Coupling KHL & Thermal T+RH", "#F0FDF4", "#16A34A"),
-        (0.54, "3. Stratified Split (800k Train / 200k Holdout)", "Z-Score + OneHotEncoder dipelajari murni pada\n800k data latih (Zero Holdout/Target Leakage)", "#F8FAFC", "#475569"),
-        (0.39, "4. Training OOF Anti-Leakage (3-Fold Stratified CV)", "Full-DB: XGBoost Env (0,25) + Fin (0,75) -> Meta-RF\nCold-Start: Platt Monotonic XGBoost (3-Fold OOF Logit)", "#EEF2FF", "#4F46E5"),
-        (0.24, "5. Kalibrasi Threshold Operasional (F0.5 & Youden J)", "Full-DB: Crit = 0,80 (Prec 90,07%) · Warn = 0,18 (Rec 82,14%)\nCold-Start: Crit = 0,38 · Warn = 0,25", "#FFF7ED", "#EA580C"),
-        (0.08, "6. Teacher -> Student Tiny-GBDT Distillation", "Distilasi log-odds ke 75 Tree Depth-5 (Full-DB) &\n30 Tree Depth-4 (Cold-Start) -> dataminingArtifacts.json", "#FAF5FF", "#7C3AED"),
+        (0.84, "1. Penjangkaran Data Empiris Nyata", "UCI Credit (30k) + Yahoo 5Y + Open-Meteo 5Y +\nBapanas RI + Kepgub UMK 2026 + 2.713 Ledger KostKu", "#EFF6FF", "#2563EB"),
+        (0.69, "2. Sintesis Cohort Terkalibrasi (1.000.000 Baris)", "Default Rate 41,07% (589.347 Aman / 410.653 Nunggak)\nTail-Stress Makro + Coupling KHL & Thermal T+RH", "#F0FDF4", "#16A34A"),
+        (0.54, "3. Stratified Split (800k Train / 200k Holdout)", "SimpleImputer + StandardScaler Z-Score + OHE fit murni\npada 800k data latih (Zero Holdout/Target Leakage)", "#F8FAFC", "#475569"),
+        (0.39, "4. Training OOF Anti-Leakage (3-Fold Stratified CV)", "Full-DB: XGBoost Env (0,20) + Fin (0,80) -> Meta-RF\nBenchmark: LightGBM (0,9517) & HistGB (0,9518)", "#EEF2FF", "#4F46E5"),
+        (0.24, "5. Kalibrasi Platt Sigmoid & Audit ECE (10-Bin)", "Full-DB: Crit = 0,805 (Prec 93,64%) · Warn = 0,38\nECE = 0,0249 · Brier = 0,0882 · Cold-Start Crit = 0,62", "#FFF7ED", "#EA580C"),
+        (0.08, "6. Teacher -> Student Tiny-GBDT Distillation", "Distilasi log-odds ke 85 Tree Depth-5 (Full-DB) &\n30 Tree Depth-4 (Cold-Start) · 7/7 Tier Parity", "#FAF5FF", "#7C3AED"),
     ]
     for sy, stitle, sbody, sfc, sec in steps:
-        _box(ax_tr, 0.04, sy, 0.92, 0.115, stitle, sbody, sfc, sec, title_size=8.6, body_size=7.4)
+        _box(ax_tr, 0.04, sy, 0.92, 0.115, stitle, sbody, sfc, sec, title_size=8.6, body_size=7.3)
     for idx in range(len(steps) - 1):
         y_top = steps[idx][0]
         y_bot = steps[idx + 1][0] + 0.115
@@ -345,21 +355,31 @@ def build_training_and_thinking_chart() -> None:
         bbox=dict(boxstyle="round,pad=0.22", fc="#FEF2F2", ec="#DC2626", lw=0.8),
     )
 
-    # Panel Kanan Bawah: Bobot Keputusan Domain pada Level-3 Meta-RF
+    # Panel Kanan Bawah: Bobot Keputusan Domain pada Level-3 Meta-RF (dinamis dari model_artifacts.json)
     ax_dom = fig.add_subplot(gs[1, 1])
-    doms = ["Makro & Pangan\n(Langsung Level-3)", "Kamar, IoT & Fasilitas\n(Langsung Level-3)", "Composite Meta\n(Env + Fin + Interaksi)", "Kontrak & Tagihan\n(Langsung Level-3)"][:]
-    vals = [2.36, 7.62, 44.99, 45.01]
+    doms = [
+        "Makro & Pangan\n(Langsung Level-3)",
+        "Kamar, IoT & Fasilitas\n(Langsung Level-3)",
+        "Composite Meta\n(Env + Fin + Interaksi)",
+        "Kontrak & Tagihan\n(Langsung Level-3)",
+    ]
+    vals = [
+        round(dom_sums.get("Makro & Pangan", 2.36), 2),
+        round(dom_sums.get("Kamar, IoT & Fasilitas", 5.03), 2),
+        round(dom_sums.get("Composite", 44.99), 2),
+        round(dom_sums.get("Kontrak & Tagihan", 47.60), 2),
+    ]
     cols = ["#D97706", "#0F766E", "#1D4ED8", "#7C3AED"]
     yd = np.arange(len(doms))
     bars_d = ax_dom.barh(yd, vals, color=cols, height=0.60)
     for bar in bars_d:
         w = bar.get_width()
         ax_dom.text(w + 0.8, bar.get_y() + bar.get_height() / 2, f"{w:.2f}%", va="center", ha="left", fontsize=8.2, fontweight="bold")
-    ax_dom.set_xlim(0, 54)
+    ax_dom.set_xlim(0, 56)
     ax_dom.set_yticks(yd)
     ax_dom.set_yticklabels(doms, fontsize=8.2)
     ax_dom.set_xlabel("Kontribusi Importance pada Meta-RF Level-3 (%)")
-    ax_dom.set_title("Distribusi Bobot Thinking Berdasarkan Domain Fitur (Total 100%)", fontsize=9.8, fontweight="bold", pad=6)
+    ax_dom.set_title("Distribusi Bobot Thinking Berdasarkan Domain Fitur (Model Terbaru)", fontsize=9.8, fontweight="bold", pad=6)
     ax_dom.grid(axis="x", linestyle="--", alpha=0.6)
 
     fig.suptitle("Mekanisme Training, Distilasi & Penalaran Bertingkat AI KostKu", fontsize=12.8, fontweight="bold", y=0.98)
