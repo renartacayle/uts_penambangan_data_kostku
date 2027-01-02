@@ -158,6 +158,58 @@ class TestApiSecurity(unittest.TestCase):
         )
         self.assertEqual(r_bad_utf8.status_code, 400)
 
+    def test_conformal_uncertainty_interval_full_vs_cold_start(self):
+        api_server._RATE_LIMIT_BUCKETS.clear()
+        ip_hdr = {"CF-Connecting-IP": "198.51.100.77"}
+
+        # 1. Full-DB safe profile (decile 0 <10% -> 1.0x empirical bin margin = 1.8)
+        r_full = self.client.post(
+            "/api/predict",
+            json={
+                "Income_Est": 8_000_000,
+                "Monthly_Rent": 1_000_000,
+                "Deposit_IDR": 1_000_000,
+                "Paid_Invoices_Count": 12,
+                "Tenure_Months": 12,
+                "Late_History_Count": 0,
+                "Days_Past_Due": 0,
+                "scoring_mode": "full_db",
+            },
+            headers=ip_hdr,
+        )
+        self.assertEqual(r_full.status_code, 200)
+        d_full = r_full.get_json()
+        self.assertEqual(d_full["scoring_mode_used"], "full_db")
+        ui_full = d_full["audit_metrics"]["uncertainty_interval"]
+        self.assertEqual(ui_full["coverage_target_pct"], 90)
+        self.assertLessEqual(ui_full["lower_pct"], d_full["prob_default_pct"])
+        self.assertLessEqual(d_full["prob_default_pct"], ui_full["upper_pct"])
+        self.assertGreater(ui_full["margin_pct"], 0.0)
+
+        # 2. Cold-Start 0-history safe profile (1.35x safety factor on same decile)
+        r_cold = self.client.post(
+            "/api/predict",
+            json={
+                "Income_Est": 8_000_000,
+                "Monthly_Rent": 1_000_000,
+                "Deposit_IDR": 1_000_000,
+                "Paid_Invoices_Count": 0,
+                "Tenure_Months": 0,
+                "Late_History_Count": 0,
+                "Days_Past_Due": 0,
+                "scoring_mode": "cold_start",
+            },
+            headers=ip_hdr,
+        )
+        self.assertEqual(r_cold.status_code, 200)
+        d_cold = r_cold.get_json()
+        self.assertEqual(d_cold["scoring_mode_used"], "cold_start")
+        ui_cold = d_cold["audit_metrics"]["uncertainty_interval"]
+        self.assertEqual(ui_cold["coverage_target_pct"], 90)
+        self.assertLessEqual(ui_cold["lower_pct"], d_cold["prob_default_pct"])
+        self.assertLessEqual(d_cold["prob_default_pct"], ui_cold["upper_pct"])
+        self.assertGreater(ui_cold["margin_pct"], ui_full["margin_pct"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

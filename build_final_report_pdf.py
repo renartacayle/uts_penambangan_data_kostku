@@ -398,7 +398,7 @@ def build_pdf() -> None:
         ["BAB V", "Audit Korelasi Dataset 1M & Feature Importance Level-3", "Bagian 5"],
         ["BAB VI", "Audit Ledger KostKu, Backtest Nyata, Uji Stress & Paritas 7/7 Edge", "Bagian 6"],
         ["BAB VII", "Verifikasi Produksi End-to-End Live & Keamanan", "Bagian 7"],
-        ["BAB VIII", "Hasil Lengkap Pengujian Otomatis (63/63 Test PASS · Zero Error)", "Bagian 8"],
+        ["BAB VIII", "Hasil Lengkap Pengujian Otomatis (64/64 Test PASS · Zero Error)", "Bagian 8"],
         ["BAB IX", "Keterbatasan Empiris, Asisten AI v3, Multi-Domain, Kesimpulan & Saran", "Bagian 9"],
         ["Daftar Pustaka", "Referensi Ilmiah, Sumber Data Resmi & Tautan Repositori", "Pustaka"],
         ["Lampiran A", "Panduan Reproduksibilitas Kode, API & Verifikasi Otomatis", "Lampiran"],
@@ -424,7 +424,7 @@ def build_pdf() -> None:
     story.append(Paragraph("ABSTRAK", style_h2))
     story.append(
         Paragraph(
-            "Pengelolaan arus kas rumah kost skala menengah menghadapi risiko keterlambatan pembayaran dan penghuni keluar mendadak (<i>skip risk</i>), sementara penagihan yang tidak tepat sasaran dapat menurunkan retensi penghuni. Penelitian ini membangun sistem peringatan dini risiko gagal bayar sewa kost (<i>KostKu Default Risk Pipeline</i>) berbasis <b>42 fitur</b> yang memadukan data kontrak/dunning internal, perilaku IoT kamar (SmartLock dan konsumsi kWh listrik), serta telemetri makroekonomi-pangan Indonesia secara langsung (kurs USD/IDR, IHSG, inflasi CPI, harga pangan Bapanas RI, cuaca Open-Meteo, tarif listrik Permen ESDM 7/2024, dan UMK/UMP 2026 pada 17 kota). Arsitektur utama menggunakan <b>Hierarchical ML 3-Level</b> (<i>XGBoost Env</i> 0,20 dan <i>XGBoost Fin</i> 0,80 via 3-Fold Out-of-Fold menuju <i>Random Forest Meta-Arbitrator</i> serta kalibrasi <i>Platt Sigmoid</i>) yang didistilasi menjadi <i>Tiny-GBDT Edge Surrogate</i> agar berjalan di browser dengan paritas 7/7 tier terhadap API Python. Pada uji <i>holdout</i> 200.000 baris dari total 1.000.000 baris (terjangkar 30.000 data kredit riil UCI dan 2.251 catatan ledger KostKu), model mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, <b>Brier Score 0,0882</b>, dan <b>ECE 0,0249</b>, mengungguli <i>CART</i>, <i>Logistic Regression</i>, dan <i>Flat Random Forest</i> dalam benchmark 8 algoritma (termasuk <i>LightGBM</i> dan <i>HistGradientBoosting</i>). Sistem dilengkapi klasterisasi <b>K-Means (k=4)</b>, <b>Mode Multi-Domain</b> (Sewa Kost, Iuran Rutin SPP/IPL/BPJS, serta Cicilan/Utang Mikro berbasis <i>Debt Service Ratio</i>), <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, 25 kasus serupa K-NN, aturan pohon, dan periksa silang Shapley), <b>Asisten AI v3 Counterfactual Solver</b>, serta telah lolos <b>63/63 pengujian otomatis</b> dan ter-deploy aktif di <i>https://riuph.me/datamining</i>.",
+            "Pengelolaan arus kas rumah kost skala menengah menghadapi risiko keterlambatan pembayaran dan penghuni keluar mendadak (<i>skip risk</i>), sementara penagihan yang tidak tepat sasaran dapat menurunkan retensi penghuni. Penelitian ini membangun sistem peringatan dini risiko gagal bayar sewa kost (<i>KostKu Default Risk Pipeline</i>) berbasis <b>42 fitur</b> yang memadukan data kontrak/dunning internal, perilaku IoT kamar (SmartLock dan konsumsi kWh listrik), serta telemetri makroekonomi-pangan Indonesia secara langsung (kurs USD/IDR, IHSG, inflasi CPI, harga pangan Bapanas RI, cuaca Open-Meteo, tarif listrik Permen ESDM 7/2024, dan UMK/UMP 2026 pada 17 kota). Arsitektur utama menggunakan <b>Hierarchical ML 3-Level</b> (<i>XGBoost Env</i> 0,20 dan <i>XGBoost Fin</i> 0,80 via 3-Fold Out-of-Fold menuju <i>Random Forest Meta-Arbitrator</i> serta kalibrasi <i>Platt Sigmoid</i>) yang didistilasi menjadi <i>Tiny-GBDT Edge Surrogate</i> agar berjalan di browser dengan paritas 7/7 tier terhadap API Python. Pada uji <i>holdout</i> 200.000 baris dari total 1.000.000 baris (terjangkar 30.000 data kredit riil UCI dan 2.251 catatan ledger KostKu), model mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, <b>Brier Score 0,0882</b>, dan <b>ECE 0,0249</b>, mengungguli <i>CART</i>, <i>Logistic Regression</i>, dan <i>Flat Random Forest</i> dalam benchmark 8 algoritma (termasuk <i>LightGBM</i> dan <i>HistGradientBoosting</i>). Sistem dilengkapi klasterisasi <b>K-Means (k=4)</b>, <b>Mode Multi-Domain</b> (Sewa Kost, Iuran Rutin SPP/IPL/BPJS, serta Cicilan/Utang Mikro berbasis <i>Debt Service Ratio</i>), <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, 25 kasus serupa K-NN, aturan pohon, dan periksa silang Shapley), <b>Asisten AI v3 Counterfactual Solver</b>, serta telah lolos <b>64/64 pengujian otomatis</b> dan ter-deploy aktif di <i>https://riuph.me/datamining</i>.",
             style_body,
         )
     )
@@ -445,7 +445,7 @@ def build_pdf() -> None:
         ["Cold-Start Fallback (0 DB)", f"Platt Monotonic XGBoost ({cold['feature_count']} fitur) · AUC {cold_m['roc_auc']:.4f} | Precision {cold_m['precision']*100:.2f}% | Recall {cold_m['recall']*100:.2f}%"],
         ["Distilasi Browser Edge", "85 Tree Depth-5 (Full-DB) + 30 Tree Depth-4 (Cold-Start) · 7/7 (100%) Tier Parity vs Python API"],
         ["Deploy Online & Full Code", "Web Live: https://riuph.me/datamining | API: https://api-ml.riuph.me | GitHub: renartacayle/riuph-web & uts_penambangan_data_kostku"],
-        ["Suites Pengujian Otomatis", "63/63 Automated Tests PASS (21 Python API/Security/Chat/Maps + 42 TypeScript/React UI across 13 suites, 0 TS errors) · Live E2E HTTP 200"],
+        ["Suites Pengujian Otomatis", "64/64 Automated Tests PASS (22 Python API/Security/Chat/Maps + 42 TypeScript/React UI across 13 suites, 0 TS errors) · Live E2E HTTP 200"],
         ["Sumber Empiris & Ledger", f"30.000 UCI Credit Riil (AUC {uci['hierarchical_metrics']['roc_auc']:.4f}) + {ledger['combined_ledger_records']:,} Ledger KostKu (Rp {ledger['combined_volume_idr']:,}) + {hist['combined_daily_points']:,} Hari Seri 5Y"],
     ]
     story.append(_styled_table(meta_rows, [page_w * 0.28, page_w * 0.72]))
@@ -481,7 +481,7 @@ def build_pdf() -> None:
         ["2. Data Understanding", "fetch_real_sources.py, generate_dataset.py, K-Means (k=4) + PCA 2D", "1M baris (41,07% default), 30k UCI Credit, 2.713 ledger, K-Means Silhouette 0,1778."],
         ["3. Data Preparation", "ml_pipeline.py (SimpleImputer, StandardScaler, OHE, anti-leakage fit_scope=X_train)", "42 input -> 61 engineered features, zero leakage (scaler fit pada 800k train)."],
         ["4. Modeling", "ml_pipeline.py (3-Fold OOF XGBoost Env/Fin -> Meta-RF + Platt + LightGBM/HGB)", "8 benchmark model, monotonic constraints, distilasi 85+30 Tiny-GBDT trees."],
-        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 63/63 automated tests PASS (21 Python + 42 TS/UI), 7/7 Edge parity."],
+        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 64/64 automated tests PASS (22 Python + 42 TS/UI), 7/7 Edge parity."],
         ["6. Deployment", "api_server.py (api-ml.riuph.me), DataMiningDashboard.tsx (riuph.me/datamining)", "Cloudflare Pages + systemd tunnel (HTTP 200, p50 371,1 ms / p95 603,6 ms)."],
     ]
     story.append(_styled_table(crispdm_rows, [page_w * 0.21, page_w * 0.40, page_w * 0.39], font_size=6.8))
@@ -1143,7 +1143,7 @@ def build_pdf() -> None:
         ["Profil Studi Kasus", "Input Utama (Gaji / Beban / Buffer)", "Rasio Kunci & Kas (dari API)", "Output AI Live & Zona SLA", "Interpretasi & Aksi Preskriptif"],
         ["Kasus A · Sewa Kost Defisit (DPD=0, Telat=0)", "Gaji Rp 2,0jt · Sewa Rp 1,1jt (AC) · Depo Rp 500rb", "BTI 68,36% · Kas Bebas -Rp 887.270", "83,47% · Merah (Tier 3 Kritis)", "Risiko tinggi murni karena defisit kas meski tanpa riwayat telat -> turunkan sewa atau tambah pendapatan/deposit."],
         ["Kasus B · Iuran Rutin SPP/IPL (Listrik 0)", "Gaji Rp 2,5jt · Iuran Rp 800rb · Buffer Rp 500rb", "Rasio Iuran 32,0% · Kas Bebas +Rp 180.000", "4,22% · Hijau (Tier 1 Aman) · Cold-Start 22,50% Hijau", "Rasio iuran masih sehat; margin kas tipis (+Rp 180rb) sehingga tetap dipantau."],
-        ["Kasus C · Cicilan Mikro (Telat=1, DPD=5)", "Gaji Rp 4,5jt · Cicilan Rp 2,2jt · Agunan Rp 500rb", "DSR 48,89% (> batas ideal 35%) · Kas Bebas +Rp 765.000", "5,73% · Hijau (Full-DB) · Cold-Start 26,06% Hijau", "DSR melampaui 35% namun model memberi Hijau; dengan riwayat buruk (Telat=3, DPD=15, Lunas=1) skor naik ke 92,23% Merah."],
+        ["Kasus C · Cicilan Kritis OJK (Telat=2, DPD=8, Lunas=1)", "Gaji Rp 4,5jt · Cicilan Rp 2,2jt · Agunan Rp 0", "DSR 48,89% (> batas OJK 35%) · Band 90%: 94,73%–98,33%", "96,53% · Merah (Tier 3 Kritis) + Banner DSR > 35%", "Kombinasi DSR 48,89% + histori telat memicu zona Kritis 96,53% dengan interval konformal ±1,8%."],
     ]
     story.append(_styled_table(case_rows, [page_w * 0.18, page_w * 0.20, page_w * 0.18, page_w * 0.18, page_w * 0.26], font_size=6.5))
     story.append(Spacer(1, 2))
@@ -1174,11 +1174,11 @@ def build_pdf() -> None:
 
     # BAB VIII: COMPLETE TEST SUITES
     story.append(PageBreak())
-    story.append(Paragraph("BAB VIII<br/>HASIL LENGKAP PENGUJIAN OTOMATIS (63/63 TEST PASS · ZERO ERROR)", style_h2))
+    story.append(Paragraph("BAB VIII<br/>HASIL LENGKAP PENGUJIAN OTOMATIS (64/64 TEST PASS · ZERO ERROR)", style_h2))
     exec_rows = [
         ["Lapis Pengujian", "Perintah / Berkas Uji", "Total Kasus", "Durasi / Hasil"],
         ["Backend Python Maps & Auth", "python3 test_maps_and_regions.py", "4 / 4 PASS", "0.020s · OK (0 fail)"],
-        ["Backend Python API Security", "python3 test_api_security.py", "4 / 4 PASS", "OK (0 fail)"],
+        ["Backend Python API Security & Conformal", "python3 test_api_security.py", "5 / 5 PASS", "OK (Auth + Conformal Full-DB vs Cold-Start)"],
         ["Backend Python AI Chat v3", "python3 test_chat_assistant.py", "13 / 13 PASS", "OK (Counterfactual + Multi-Turn + ECE)"],
         ["TypeScript Static Type-Check", "npx tsc --noEmit (riuph-web)", "Full Codebase", "Exit 0 · 0 type error"],
         ["Edge Engine, XAI, Chat & React UI", "npm test (node --test + esbuild SSR)", "42 / 42 PASS (13 Suites)", "38 Engine/XAI/Chat + 4 React UI · 0 fail"],
@@ -1243,7 +1243,7 @@ def build_pdf() -> None:
     )
     story.append(
         Paragraph(
-            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>), <b>Macro Shock Stress-Test</b> (3 skenario kejutan inflasi pangan, kurs USD/IDR, IHSG, dan suhu), <b>Kurva Sensitivitas Risiko (ICE/PDP 10%–80%)</b>, serta ekspor <b>Unduh HTML</b> &amp; ringkasan WhatsApp, (5) <b>Conformal Prediction 90% Uncertainty Interval</b> (<i>Band 90%</i>) beserta <b>Peringatan DSR &gt; 35% (Standar OJK)</b> pada kartu hasil prediksi dan <b>Simulator Cost-Benefit Threshold Rupiah</b> (<i>Cost-Sensitive Learning</i>, Elkan 2001) di tab Evaluasi &amp; Diagnostics untuk mencari threshold optimal <i>τ*</i>, (6) <b>Template &amp; Ekspor Batch CSV Multi-Domain</b>, <b>Skenario Cepat 1-Klik</b> (<i>Demo Kost Defisit</i>, <i>Demo Iuran SPP</i>, <i>Demo Cicilan Kritis</i>) di panel input, serta tombol <b>Mode Sidang UAS</b> (panduan presenter interaktif 5-langkah) di header, dan (7) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
+            "<b>9.1b Asisten AI Proyek v3 (30-Intent Grounded RAG + Counterfactual Solver) &amp; Suite XAI 4-Panel:</b> Dashboard dilengkapi asisten tanya jawab interaktif tanpa ketergantungan API LLM berbayar (dengan hook opsional GEMMA/Ollama). Fitur mencakup: (1) normalisasi bahasa gaul Indonesia &amp; koreksi typo domain terbatas (Levenshtein), (2) eksekusi langsung model ML Python/Edge untuk simulasi What-If, perbandingan Head-to-Head A vs B, serta <b>Counterfactual Solver</b> (<i>sewa maksimal</i>, <i>gaji minimal</i>, <i>deposit minimal</i>) lengkap dengan tombol <b>Terapkan ke Form Kalkulasi</b>, (3) multi-turn follow-up modifier &amp; ELI5 berbasis <i>history</i> 6 pesan, (4) <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, <i>25 Kasus Serupa</i>, <i>Aturan Pohon</i>, <i>Periksa Silang Shapley</i>), <b>Macro Shock Stress-Test</b> (3 skenario kejutan inflasi pangan, kurs USD/IDR, IHSG, dan suhu), <b>Kurva Sensitivitas Risiko (ICE/PDP 10%–80%)</b>, serta ekspor <b>Unduh HTML</b> &amp; ringkasan WhatsApp, (5) <b>Conformal Prediction 90% Uncertainty Interval</b> (<i>Band 90%</i>) beserta <b>Peringatan DSR &gt; 35% (Standar OJK)</b> pada kartu hasil prediksi dan <b>Simulator Cost-Benefit Threshold Rupiah</b> (<i>Cost-Sensitive Learning</i>, Elkan 2001) di tab Evaluasi &amp; Diagnostik untuk mencari threshold optimal <i>τ*</i>, (6) <b>Skenario Cepat 1-Klik</b> (<i>Demo Kost Defisit</i>, <i>Demo Iuran SPP</i>, <i>Demo Cicilan Kritis</i>) di tab <i>Kalkulasi</i>, tab <b>Data Backtest</b> (Performa AI, perbedaan antar model, 5 kartu <i>Hierarchy ML vs Single AI</i> + <i>Dunning Guard Anti-Overfitting</i>, backtest DB nyata, &amp; UCI 30.000), tombol <b>Mode Sidang UAS</b> (panduan presenter interaktif 5-langkah) di header, serta <b>11 makalah ilmiah bertautan DOI/arXiv</b> di footer, dan (7) guard out-of-scope, sanitasi payload, rate-limit 60/60s, dan telemetri anonim bebas PII melalui <i>GET /api/chat/stats</i>.",
             style_body,
         )
     )
@@ -1258,7 +1258,7 @@ def build_pdf() -> None:
             "<b>9.2 Kesimpulan (Menjawab Seluruh Rumusan Masalah BAB I):</b> "
             "(1) Pemodelan risiko multi-sumber dengan <b>42 input</b> (internal kontrak/dunning, perilaku IoT SmartLock/kWh, dan telemetri live Bapanas/FX/IHSG/CPI/Open-Meteo) yang diolah menjadi <b>61 fitur</b> oleh arsitektur <b>Hierarchical XGBoost (Env 0,20 + Fin 0,80) -&gt; Meta-RF + Platt Sigmoid</b> terbukti mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, dan <b>ECE 0,0249</b> pada 200.000 baris holdout, sekaligus menekan alarm palsu (<i>False Positive</i>) sebesar <b>-57,6% s/d -79,6%</b> dibanding model tunggal (<i>Single AI</i>) dan tergeneralisasi ke Mode Multi-Domain (Iuran SPP/IPL &amp; Cicilan DSR); "
             "(2) Masalah <i>zero-history trap</i> teratasi melalui <i>Dual-Mode Router</i> ke model <i>Cold-Start Platt Monotonic XGBoost</i> (31 fitur, <b>ROC-AUC 0,8269 · Precision 84,53%</b>); dan "
-            "(3) Distilasi ke <i>Tiny-GBDT Edge Surrogate</i> (85 + 30 tree) mencapai <b>7/7 (100%) Tier Parity</b> terhadap API Python, lolos <b>63/63 pengujian otomatis</b>, dan melayani produksi di <i>riuph.me/datamining</i> serta <i>api-ml.riuph.me</i> dengan latensi median <b>371,1 ms</b> (p95 <b>603,6 ms</b>).",
+            "(3) Distilasi ke <i>Tiny-GBDT Edge Surrogate</i> (85 + 30 tree) mencapai <b>7/7 (100%) Tier Parity</b> terhadap API Python, lolos <b>64/64 pengujian otomatis</b>, dan melayani produksi di <i>riuph.me/datamining</i> serta <i>api-ml.riuph.me</i> dengan latensi median <b>371,1 ms</b> (p95 <b>603,6 ms</b>).",
             style_body,
         )
     )
@@ -1277,8 +1277,8 @@ def build_pdf() -> None:
         "1. Badan Pangan Nasional (Bapanas RI). (2026). <i>Panel Harga Pangan Eceran Nasional & Kabupaten/Kota (Beras Medium, Telur Ayam Ras, Cabai, Minyak Goreng)</i>. Jakarta.",
         "2. Badan Pusat Statistik (BPS) & World Bank. (2025). <i>Indikator Inflasi (CPI) dan Pengeluaran Konsumsi Rumah Tangga Indonesia</i>. Jakarta / Washington D.C.",
         "3. Bank Indonesia & Frankfurter ECB. (2026). <i>Kurs Referensi Valuta Asing (USD/IDR, EUR/IDR, SGD/IDR, JPY/IDR)</i>.",
-        "4. Breiman, L. (2001). <i>Random Forests</i>. Machine Learning, 45(1), 5–32.",
-        "5. Chen, T., & Guestrin, C. (2016). <i>XGBoost: A Scalable Tree Boosting System</i>. Proceedings of KDD, 785–794.",
+        "4. Breiman, L. (2001). <i>Random Forests</i>. Machine Learning, 45(1), 5–32. (https://doi.org/10.1023/A:1010933404324)",
+        "5. Chen, T., & Guestrin, C. (2016). <i>XGBoost: A Scalable Tree Boosting System</i>. Proceedings of KDD, 785–794. (https://doi.org/10.1145/2939672.2939785)",
         "6. Claessens, S., & Kose, M. A. (2018). <i>Frontiers of Macrofinancial Linkages: Exchange Rates, Equity Markets, and Household Vulnerability</i>. BIS Papers, (95), 75–104.",
         "7. Hastie, T., Tibshirani, R., & Friedman, J. (2009). <i>The Elements of Statistical Learning: Data Mining, Inference, and Prediction</i> (2nd ed.). Springer.",
         "8. Kementerian ESDM RI. (2024). <i>Peraturan Menteri ESDM Nomor 7 Tahun 2024 tentang Tarif Tenaga Listrik yang Disediakan oleh PT PLN (Persero)</i>. Jakarta.",
@@ -1286,19 +1286,19 @@ def build_pdf() -> None:
         "10. Khandani, A. E., Kim, A. J., & Lo, A. W. (2010). <i>Consumer Credit-Risk Models via Machine-Learning Algorithms</i>. Journal of Banking & Finance, 34(11), 2767–2787.",
         "11. Pedregosa, F., et al. (2011). <i>Scikit-learn: Machine Learning in Python</i>. Journal of Machine Learning Research, 12, 2825–2830.",
         "12. Pratama, A. R., & Hidayat, N. (2023). <i>Penerapan Algoritma Random Forest untuk Prediksi Keterlambatan Pembayaran Sewa Properti Komersial</i>. JTIIK, 10(4), 811–820.",
-        "13. Yeh, I.-C., & Lien, C.-H. (2009). <i>The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients (UCI / OpenML ID 42477)</i>. Expert Systems with Applications, 36(2), 2473–2480.",
+        "13. Yeh, I.-C., & Lien, C.-H. (2009). <i>The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients (UCI / OpenML ID 42477)</i>. Expert Systems with Applications, 36(2), 2473–2480. (https://doi.org/10.1016/j.eswa.2007.12.020)",
         "14. MacQueen, J. (1967). <i>Some Methods for Classification and Analysis of Multivariate Observations</i>. Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability, 1, 281–297.",
         "15. Platt, J. C. (1999). <i>Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods</i>. Advances in Large Margin Classifiers, 61–74.",
-        "16. Wolpert, D. H. (1992). <i>Stacked Generalization</i>. Neural Networks, 5(2), 241–259.",
+        "16. Wolpert, D. H. (1992). <i>Stacked Generalization</i>. Neural Networks, 5(2), 241–259. (https://doi.org/10.1016/S0893-6080(05)80023-1)",
         "17. Elkan, C. (2001). <i>The Foundations of Cost-Sensitive Learning</i>. Proceedings of the 17th International Joint Conference on Artificial Intelligence (IJCAI), 973–978.",
-        "18. Berg, T., Burg, V., Gombović, A., &amp; Puri, M. (2020). <i>On the Rise of FinTechs: Credit Scoring Using Digital Footprints</i>. The Review of Financial Studies, 33(7), 2845–2897.",
-        "19. Bussmann, N., Giudici, P., Marinelli, D., &amp; Papenbrock, J. (2021). <i>Explainable Machine Learning in Credit Risk Management</i>. Computational Economics, 57(1), 203–216.",
-        "20. Grinsztajn, L., Oyallon, E., &amp; Varoquaux, G. (2022). <i>Why do tree-based models still outperform deep learning on typical tabular data?</i> Advances in Neural Information Processing Systems (NeurIPS), 35, 507–520.",
-        "21. Guo, C., Pleiss, G., Sun, Y., &amp; Weinberger, K. Q. (2017). <i>On Calibration of Modern Neural Networks</i>. Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR 70, 1321–1330.",
+        "18. Berg, T., Burg, V., Gombović, A., &amp; Puri, M. (2020). <i>On the Rise of FinTechs: Credit Scoring Using Digital Footprints</i>. The Review of Financial Studies, 33(7), 2845–2897. (https://doi.org/10.1093/rfs/hhz099)",
+        "19. Bussmann, N., Giudici, P., Marinelli, D., &amp; Papenbrock, J. (2021). <i>Explainable Machine Learning in Credit Risk Management</i>. Computational Economics, 57(1), 203–216. (https://doi.org/10.1007/s10614-020-10042-0)",
+        "20. Grinsztajn, L., Oyallon, E., &amp; Varoquaux, G. (2022). <i>Why do tree-based models still outperform deep learning on typical tabular data?</i> Advances in Neural Information Processing Systems (NeurIPS), 35, 507–520. (https://arxiv.org/abs/2207.08815)",
+        "21. Guo, C., Pleiss, G., Sun, Y., &amp; Weinberger, K. Q. (2017). <i>On Calibration of Modern Neural Networks</i>. Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR 70, 1321–1330. (https://arxiv.org/abs/1706.04599)",
         "22. Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., &amp; Liu, T.-Y. (2017). <i>LightGBM: A Highly Efficient Gradient Boosting Decision Tree</i>. Advances in Neural Information Processing Systems (NIPS), 30, 3146–3154.",
-        "23. Lessmann, S., Baesens, B., Seow, H.-V., &amp; Thomas, L. C. (2015). <i>Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research</i>. European Journal of Operational Research, 247(1), 124–136.",
-        "24. Lundberg, S. M., &amp; Lee, S.-I. (2017). <i>A Unified Approach to Interpreting Model Predictions</i>. Advances in Neural Information Processing Systems (NIPS), 30, 4765–4774.",
-        "25. Wachter, S., Mittelstadt, B., &amp; Russell, C. (2018). <i>Counterfactual Explanations without Opening the Black Box: Automated Decisions and the GDPR</i>. Harvard Journal of Law &amp; Technology, 31(2), 841–887.",
+        "23. Lessmann, S., Baesens, B., Seow, H.-V., &amp; Thomas, L. C. (2015). <i>Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research</i>. European Journal of Operational Research, 247(1), 124–136. (https://doi.org/10.1016/j.ejor.2015.05.030)",
+        "24. Lundberg, S. M., &amp; Lee, S.-I. (2017). <i>A Unified Approach to Interpreting Model Predictions</i>. Advances in Neural Information Processing Systems (NIPS), 30, 4765–4774. (https://doi.org/10.48550/arXiv.1705.07874)",
+        "25. Wachter, S., Mittelstadt, B., &amp; Russell, C. (2018). <i>Counterfactual Explanations without Opening the Black Box: Automated Decisions and the GDPR</i>. Harvard Journal of Law &amp; Technology, 31(2), 841–887. (https://doi.org/10.48550/arXiv.1711.00399)",
     ]
     for r in refs:
         story.append(Paragraph(r, style_ref))
@@ -1317,7 +1317,7 @@ def build_pdf() -> None:
         ["1. Training 1M Baris & Ekspor Artefak", "cd uts_penambangan_data_kostku && python3 ml_pipeline.py", "Hasilkan model .joblib, model_artifacts.json (8 model, ECE, cohort), & dataminingArtifacts.json."],
         ["2. Regenerasi 6 Grafik Evaluasi (300 DPI)", "python3 generate_ai_workflow_charts.py", "Hasilkan flowchart, training/thinking, kmeans, calibration, tradeoff, ROC/LC, & cross-study PNG."],
         ["3. Build Laporan PDF UAS FIK UDINUS", "python3 build_final_report_pdf.py", "Hasilkan LAPORAN_UAS_PENAMBANGAN_DATA_A11_KOSTKU.pdf (4-4-3-3 cm, Times New Roman)."],
-        ["4. Uji Backend Python (21/21 PASS)", "python3 test_api_security.py && python3 test_chat_assistant.py && python3 test_maps_and_regions.py", "4/4 Security + 13/13 Chat v3 + 4/4 Maps/Auth PASS."],
+        ["4. Uji Backend Python (22/22 PASS)", "python3 test_api_security.py && python3 test_chat_assistant.py && python3 test_maps_and_regions.py", "5/5 Security & Conformal + 13/13 Chat v3 + 4/4 Maps/Auth PASS."],
         ["5. Uji Frontend & Edge (38/38 PASS)", "cd riuph-web && npx tsc --noEmit && npm test && npm run build", "0 TS error, 38/38 PASS (12 suites), build Vite ter-split < 276 kB/chunk."],
         ["6. Jalankan API Produksi Lokal/Tunnel", "python3 api_server.py (port 5050)", "Endpoint /api/health, /api/predict, /api/chat, /api/chat/stats, /api/maps/resolve."],
     ]
