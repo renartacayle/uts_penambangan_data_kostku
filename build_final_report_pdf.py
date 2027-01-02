@@ -597,6 +597,18 @@ def build_pdf() -> None:
             )
         )
     story.append(Spacer(1, 4))
+    story.append(Paragraph("2.1c Wajib Filter &amp; Pembatasan Fitur Tunggakan untuk Mencegah Overfitting", style_h3))
+    story.append(
+        Paragraph(
+            "Dalam pemodelan risiko kredit maupun sewa, fitur histori tunggakan (<i>Days_Past_Due</i>, <i>Late_History_Count</i>, dan <i>Paid_Invoice_Ratio</i>) memiliki korelasi langsung yang sangat tinggi terhadap label <i>Payment_Status</i>. Jika fitur tunggakan tersebut dimasukkan mentah-mentah tanpa filter dan pembatasan, model akan mengalami <b>overfitting terhadap memori keterlambatan</b> (sekadar menghafal bahwa <i>DPD &gt; 0 = nunggak</i> dan <i>DPD = 0 = aman</i>), sehingga buta terhadap calon penghuni defisit yang belum pernah telat serta mengabaikan tekanan biaya hidup/makro. Oleh karena itu, sistem menerapkan empat lapis filter tunggakan: "
+            "(1) <b>Filter Zero-History &amp; Non-Kost (Cold-Start Guard)</b>: apabila penghuni memiliki 0 riwayat invoice atau berstatus Non-Kost/prospek baru, router secara otomatis memblokir fitur dunning dan mengalihkan inferensi ke model <i>Cold-Start</i> (31 fitur makro-affordability) agar tidak terjadi <i>zero-history trap</i> maupun bias historis; "
+            "(2) <b>Karantina Fitur di Pakar Keuangan + 3-Fold Out-of-Fold</b>: fitur tunggakan diisolasi pada <i>XGBoost Fin</i> dengan regularisasi L1/L2, pembatasan kedalaman pohon, serta validasi 3-Fold OOF sementara <i>XGBoost Env</i> (w = 20%) dipaksa belajar murni dari sinyal IoT, cuaca, dan makroekonomi tanpa menyentuh kolom tunggakan; "
+            "(3) <b>Pruning Fitur Kolinear Kembar &amp; Clamping Rasio</b>: fitur turunan yang berkorelasi sangat tinggi dengan tunggakan/tagihan dipangkas pada surrogate Ridge dan rasio tagihan di-clamp (<i>Bill/Income</i> [0..3], <i>Rent/Income</i> [0..2,5]) agar bobot penalti tidak berlipat ganda akibat multikolinearitas; serta "
+            "(4) <b>Monotonic Constraints &amp; Peringatan DSR &gt; 35%</b>: arah efek fitur dikunci monoton dan dilengkapi indikator pendamping <i>Debt Service Ratio</i> (standar OJK 35%) agar risiko gagal bayar tetap terdeteksi sejak dini sebelum keterlambatan fisik terjadi.",
+            style_body,
+        )
+    )
+    story.append(Spacer(1, 4))
     km = art.get("kmeans_clusters") or {}
     if km and km.get("clusters"):
         story.append(Paragraph("2.2 Data Understanding: Visualisasi K-Means Clustering (Tanpa Label vs Berlabel)", style_h3))
