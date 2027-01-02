@@ -766,6 +766,80 @@ def build_cross_study_literature_chart() -> None:
     _save_both(fig, "cross_study_literature_chart.png")
 
 
+def build_statistical_error_complexity_chart() -> None:
+    """Generate 3-panel chart for Sub-bab 4.4 (Wilson 95% CI), 4.5 (Conformal Band 90% Error Zone), and 4.6 (Latency/Edge Complexity)."""
+    fig = plt.figure(figsize=(13.5, 4.7), dpi=180)
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.15, 1.05, 0.9], wspace=0.28, left=0.145, right=0.975, top=0.80, bottom=0.15)
+
+    # Panel 1: Forest Plot Precision & Wilson 95% CI (200k Holdout)
+    ax1 = fig.add_subplot(gs[0, 0])
+    ci_models = [
+        ("Hierarchical XGB -> RF", 93.64, 93.45, 93.82, "Ref", "#10B981"),
+        ("HistGradientBoosting", 87.73, 87.50, 87.96, "Z=37,51", "#2563EB"),
+        ("LightGBM Single", 87.69, 87.46, 87.92, "Z=37,73", "#2563EB"),
+        ("XGBoost Single", 87.42, 87.18, 87.65, "Z=39,02", "#2563EB"),
+        ("Cold-Start (0 DB)", 84.53, 84.22, 84.83, "Z=50,72", "#F59E0B"),
+        ("Flat Random Forest", 79.48, 79.21, 79.75, "Z=76,94", "#64748B"),
+        ("Decision Tree (CART)", 77.65, 77.37, 77.93, "Z=84,30", "#DC2626"),
+        ("Logistic Regression", 77.33, 77.05, 77.60, "Z=85,82", "#DC2626"),
+    ]
+    y1 = np.arange(len(ci_models))
+    for i, (name, mid, lo, hi, ztxt, col) in enumerate(ci_models):
+        ax1.errorbar(
+            mid, i, xerr=[[mid - lo], [hi - mid]],
+            fmt="o", color=col, ecolor=col, elinewidth=2.0, capsize=3.5, markersize=5.5,
+        )
+        ax1.text(hi + 0.35, i, f"{mid:.2f}% ({ztxt})", va="center", ha="left", fontsize=7.0, fontweight="bold" if i == 0 else "normal", color="#0F172A")
+    ax1.axvline(93.64, color="#10B981", linestyle=":", linewidth=1.1, alpha=0.8)
+    ax1.set_yticks(y1)
+    ax1.set_yticklabels([m[0] for m in ci_models], fontsize=7.6)
+    ax1.invert_yaxis()
+    ax1.set_xlim(75.5, 100.8)
+    ax1.set_xlabel("Precision (%) & Wilson 95% CI")
+    ax1.set_title("1. Uji Signifikansi & 95% CI\n(Semua p < 0,0001 vs Utama)", fontsize=9.4, fontweight="bold")
+    ax1.grid(axis="x", linestyle="--", alpha=0.45)
+
+    # Panel 2: Conformal Prediction 90% Margin across Probability Deciles
+    ax2 = fig.add_subplot(gs[0, 1])
+    deciles = np.arange(5, 100, 10)
+    full_margins = np.array([1.8, 7.4, 7.0, 4.5, 4.0, 4.5, 6.3, 10.4, 9.4, 1.8])
+    cold_margins = np.round(full_margins * 1.35, 1)
+    ax2.axvspan(38.0, 80.5, color="#FEF3C7", alpha=0.65, label="Zona Borderline Tier 2 (38–80,5%)")
+    ax2.plot(deciles, full_margins, marker="o", color="#0F766E", linewidth=2.0, label="Full-DB Margin (±%)")
+    ax2.plot(deciles, cold_margins, marker="s", color="#D97706", linewidth=1.8, linestyle="--", label="Cold-Start 1,35x (±%)")
+    ax2.annotate("Puncak Ketidakpastian\n±10,4% (Full) / ±14,0% (CS)", xy=(75, 10.4), xytext=(32, 11.0),
+                 arrowprops=dict(arrowstyle="->", color="#92400E", lw=1.0), fontsize=6.8, fontweight="bold", color="#92400E",
+                 bbox=dict(boxstyle="round,pad=0.2", fc="#FFFBEB", ec="#D97706", lw=0.7))
+    ax2.set_xlim(0, 100)
+    ax2.set_ylim(0, 16.0)
+    ax2.set_xlabel("Desil Probabilitas Prediksi (%)")
+    ax2.set_ylabel("Margin Conformal Band 90% (±%)")
+    ax2.set_title("2. Mitigasi Error Zona Borderline\n(Conformal 90% Margin per Desil)", fontsize=9.4, fontweight="bold")
+    ax2.legend(loc="upper left", fontsize=6.6, frameon=True)
+    ax2.grid(True, linestyle="--", alpha=0.45)
+
+    # Panel 3: Computational Latency & Artifact Efficiency
+    ax3 = fig.add_subplot(gs[0, 2])
+    lat_items = [
+        ("Edge Tiny-GBDT\n(Browser O(1))", 0.8, "#10B981", "< 1 ms\n(425 ops)"),
+        ("API /api/predict\n(Python p50)", 371.1, "#2563EB", "371,1 ms\n(median)"),
+        ("API /api/predict\n(Python p95)", 603.6, "#7C3AED", "603,6 ms\n(p95)"),
+    ]
+    x3 = np.arange(len(lat_items))
+    bars3 = ax3.bar(x3, [l[1] for l in lat_items], color=[l[2] for l in lat_items], width=0.50)
+    ax3.set_ylim(0, 730)
+    for bar, l in zip(bars3, lat_items):
+        ax3.text(bar.get_x() + bar.get_width() / 2, l[1] + 14, l[3], ha="center", va="bottom", fontsize=7.2, fontweight="bold")
+    ax3.set_xticks(x3)
+    ax3.set_xticklabels([l[0] for l in lat_items], fontsize=7.4)
+    ax3.set_ylabel("Latensi Inferensi (ms)")
+    ax3.set_title("3. Kompleksitas & Efisiensi\n(Artefak 63,64 KB Gzipped)", fontsize=9.4, fontweight="bold")
+    ax3.grid(axis="y", linestyle="--", alpha=0.45)
+
+    fig.suptitle("Audit Statistik (95% CI), Mitigasi Error Conformal 90% & Efisiensi Inferensi Edge vs Server", fontsize=11.8, fontweight="bold", y=0.96)
+    _save_both(fig, "statistical_error_complexity_chart.png")
+
+
 if __name__ == "__main__":
     build_architecture_flowchart()
     build_training_and_thinking_chart()
@@ -774,3 +848,4 @@ if __name__ == "__main__":
     build_single_vs_hierarchical_chart()
     build_confusion_roc_learning_chart()
     build_cross_study_literature_chart()
+    build_statistical_error_complexity_chart()

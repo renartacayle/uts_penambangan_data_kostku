@@ -414,6 +414,7 @@ def build_pdf() -> None:
         ["Gambar 2d", "Bukti Empiris 200k Holdout: Hierarchical ML vs Single AI (Reduksi FP -57,6% s/d -79,6%)"],
         ["Gambar 3 & 3b", "Ablation 4 Tahap, Benchmark Model, Confusion Matrix 2x2, ROC Curve & Learning Curve (2.4k->800k)"],
         ["Gambar 3c", "Komparasi Data & ROC-AUC Lintas-Studi (KostKu UAS vs Riset Internasional Berg/Bussmann/UCI)"],
+        ["Gambar 3d", "Uji Signifikansi 95% CI, Mitigasi Error Conformal Band 90% & Efisiensi Latensi Edge vs Server"],
         ["Gambar 4 & 5", "Top-15 Korelasi Pearson, Feature Importance Level-3, Sensitivity & Parity 7/7"],
         ["Tabel Audit", "Ringkasan UAS, 3-Tier SLA, K-Means, 42 Fitur, 17 Wilayah UMK, 8 Benchmark, 59 Test PASS"],
     ]
@@ -1063,6 +1064,16 @@ def build_pdf() -> None:
             style_body,
         )
     )
+    stat_chart_path = CHARTS_DIR / "statistical_error_complexity_chart.png"
+    if stat_chart_path.exists():
+        story.append(
+            KeepTogether(
+                [
+                    _fit_image(stat_chart_path, page_w),
+                    Paragraph("Gambar 3d. Uji signifikansi statistik Wilson 95% CI (kiri), pelebaran margin Conformal 90% di zona borderline (tengah), dan efisiensi latensi Edge Tiny-GBDT vs server Python (kanan).", style_caption),
+                ]
+            )
+        )
 
     # BAB V: AUDIT KORELASI 1M & FEATURE IMPORTANCE
     story.append(PageBreak())
