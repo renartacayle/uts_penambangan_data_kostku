@@ -1023,6 +1023,47 @@ def build_pdf() -> None:
             )
         )
 
+    story.append(Spacer(1, 5))
+    story.append(Paragraph("4.4 Uji Signifikansi Statistik &amp; Wilson 95% Confidence Interval (Holdout N = 200.000)", style_h3))
+    story.append(
+        Paragraph(
+            "Untuk memastikan keunggulan presisi <b>Hierarchical XGBoost -&gt; RF</b> bukan kebetulan sampel, dilakukan perhitungan <b>Wilson 95% Confidence Interval (CI)</b> dan uji statistik <b>Two-Proportion Z-Test</b> langsung dari matriks konfusi 200.000 baris holdout:",
+            style_body,
+        )
+    )
+    stat_rows = [
+        ["Arsitektur Model (200.000 Holdout)", "Precision", "Wilson 95% CI", "TP / FP / FN", "Z-Score vs Utama", "Signifikansi"],
+        ["Hierarchical XGBoost -> RF (Utama)", "93,64%", "[93,45%, 93,82%]", "59.576 / 4.048 / 22.555", "Baseline (0,00)", "Referensi"],
+        ["HistGradientBoosting (Scikit-learn)", "87,73%", "[87,50%, 87,96%]", "68.381 / 9.564 / 13.750", "Z = 37,51", "p < 0,0001 (***)"],
+        ["LightGBM Single-Stage", "87,69%", "[87,46%, 87,92%]", "68.440 / 9.608 / 13.691", "Z = 37,73", "p < 0,0001 (***)"],
+        ["XGBoost Single-Stage", "87,42%", "[87,18%, 87,65%]", "66.382 / 9.555 / 15.749", "Z = 39,02", "p < 0,0001 (***)"],
+        ["Fallback Cold-Start (0 DB KostKu)", "84,53%", "[84,22%, 84,83%]", "45.797 / 8.383 / 36.334", "Z = 50,72", "p < 0,0001 (***)"],
+        ["Flat Random Forest", "79,48%", "[79,21%, 79,75%]", "68.811 / 17.762 / 13.320", "Z = 76,94", "p < 0,0001 (***)"],
+        ["Decision Tree (CART)", "77,65%", "[77,37%, 77,93%]", "66.298 / 19.084 / 15.833", "Z = 84,30", "p < 0,0001 (***)"],
+        ["Logistic Regression (Balanced)", "77,33%", "[77,05%, 77,60%]", "67.674 / 19.843 / 14.457", "Z = 85,82", "p < 0,0001 (***)"],
+    ]
+    story.append(_styled_table(stat_rows, [page_w * 0.25, page_w * 0.09, page_w * 0.16, page_w * 0.21, page_w * 0.13, page_w * 0.16], align_right_cols=(1, 2, 3, 4), font_size=6.5))
+    story.append(Spacer(1, 4))
+
+    story.append(Paragraph("4.5 Analisis Kesalahan (Error &amp; Failure Analysis) &amp; Mitigasi Zona Borderline", style_h3))
+    story.append(
+        Paragraph(
+            "Pada threshold kritis kalibrasi (<i>τ = 0,805</i> pada 3-Tier SLA dan evaluasi biner <i>TP = 59.576</i>, <i>FP = 4.048</i>, <i>FN = 22.555</i>), kesalahan terpusat pada dua pola utama: "
+            "(1) <b>False Positive (4.048 kasus / 2,02% populasi holdout)</b> muncul ketika penghuni memiliki tekanan kas bebas negatif atau lonjakan beban kWh akibat cuaca panas bersamaan dengan riwayat telat ringan, namun akhirnya melunasi tagihan tepat waktu sebelum jatuh tempo; "
+            "(2) <b>False Negative (22.555 kasus pada ambang keras)</b> umumnya merupakan kasus <i>borderline</i> di rentang probabilitas <b>38,0%–80,4% (Tier 2 Waspada)</b> — sebagian besar telah tertangkap oleh sistem peringatan preventif Tier 2 (<i>recall</i> gabungan Tier 2 + Tier 3 jauh lebih tinggi tanpa menuduh kritis), serta dimitigasi oleh <b>Conformal Prediction Band 90%</b> (margin melebar hingga ±10,4% di desil 70%–80% agar operator tahu prediksi belum stabil) dan <b>Simulator Cost-Benefit Elkan (2001)</b> untuk menurunkan ambang bila biaya gagal bayar lebih mahal daripada biaya pengingat.",
+            style_body,
+        )
+    )
+    story.append(Spacer(1, 3))
+
+    story.append(Paragraph("4.6 Analisis Kompleksitas Komputasi, Ukuran Artefak &amp; Efisiensi Edge", style_h3))
+    story.append(
+        Paragraph(
+            "Dari sisi rekayasa sistem, inferensi penuh server (<i>XGBoost Env + Fin -&gt; Meta-RF 3-Level</i>) membutuhkan proses Python/scikit-learn dengan latensi jaringan live <b>p50 = 371,1 ms (p95 = 603,6 ms)</b> pada endpoint <i>/api/predict</i>. Agar tetap responsif saat server luring atau di perangkat pengguna, model didistilasi menjadi <b>Edge Tiny-GBDT</b> (85 pohon depth-5 untuk Full-DB + 30 pohon depth-4 untuk Cold-Start) dalam berkas <i>dataminingArtifacts.json</i> (<b>767,9 KB</b> mentah; chunk JS Vite terkompresi <i>datamining-artifacts</i> <b>63,64 KB gzipped</b>). Kompleksitas waktu inferensi Edge per prediksi hanyalah <b>O(T · D) = O(85 · 5) = 425 perbandingan skalar (&lt; 1 ms di browser)</b> dengan memori konstan <b>O(1)</b>, tanpa ketergantungan GPU maupun API LLM eksternal.",
+            style_body,
+        )
+    )
+
     # BAB V: AUDIT KORELASI 1M & FEATURE IMPORTANCE
     story.append(PageBreak())
     story.append(Paragraph("BAB V<br/>AUDIT KORELASI DATASET 1M &amp; FEATURE IMPORTANCE LEVEL-3", style_h2))
@@ -1250,6 +1291,15 @@ def build_pdf() -> None:
     story.append(
         Paragraph(
             "<b>9.1c Generalisasi Multi-Domain (Sewa Kost, Iuran Rutin &amp; Cicilan/Utang Mikro):</b> Karena arsitektur model dijangkarkan ke 30.000 data kredit riil <i>UCI Default Credit Card Clients</i> (Yeh &amp; Lien, 2009), pola probabilitas gagal bayar pada rasio kewajiban terhadap pendapatan, kas bebas (<i>Discretionary Cash</i>), dana cadangan/agunan, serta keterlambatan historis (<i>DPD</i>) dapat digeneralisasi secara langsung di luar konteks kost. Pada dashboard tersedia selector <b>Profil Kewajiban (Multi-Domain)</b>: (1) <i>Sewa Kost (KostKu)</i>, (2) <i>Iuran Rutin (SPP / IPL / BPJS)</i>, dan (3) <i>Cicilan / Utang Mikro</i> lengkap dengan indikator langsung <b>Debt Service Ratio (DSR ≤ 35%)</b> dan penolan otomatis beban listrik/IoT kamar agar tidak mendistorsi perhitungan kewajiban finansial umum. Asisten AI v3 turut mendukung simulasi What-If dan Counterfactual Solver untuk kata kunci <i>iuran</i>, <i>SPP</i>, <i>IPL</i>, <i>BPJS</i>, <i>cicilan</i>, <i>angsuran</i>, dan <i>utang/pinjaman</i>.",
+            style_body,
+        )
+    )
+    story.append(
+        Paragraph(
+            "<b>9.1d Ancaman Terhadap Validitas (Threats to Validity):</b> "
+            "(1) <i>Internal Validity</i>: penggunaan sintesis 1.000.000 baris berisiko menimbulkan <i>overfitting</i> terhadap aturan kausal dunning; hal ini dimitigasi dengan <b>3-Fold Out-of-Fold</b>, regularisasi L1/L2, pruning fitur kolinear, serta <b>4 lapis Dunning Guard</b> (Sub-bab 2.1c); "
+            "(2) <i>External Validity</i>: dataset jangkar manusia asli berasal dari domain kartu kredit Taiwan (UCI 30.000 baris), sehingga terdapat potensi <i>domain shift</i> terhadap sewa kost Indonesia; hal ini dimitigasi melalui kalibrasi parameter resmi Indonesia (UMK 2026 17 kota, tarif PLN Permen ESDM 7/2024, harga pangan Bapanas RI) serta validasi silang langsung pada ledger KostKu (<i>db.json + demo_db.json</i>); "
+            "(3) <i>Construct Validity</i>: pengukuran kemampuan bayar penghuni baru (<i>Cold-Start</i>) menggunakan proksi <i>Discretionary Cash</i> dan <i>Debt Service Ratio (DSR &gt; 35%)</i> dapat berbeda dengan total tabungan non-gaji yang tidak dideklarasikan pengguna, sehingga sistem menyertakan interval ketidakpastian <b>Conformal Band 90%</b> agar pengelola kost tetap melakukan verifikasi manusia pada kasus ambigu.",
             style_body,
         )
     )
