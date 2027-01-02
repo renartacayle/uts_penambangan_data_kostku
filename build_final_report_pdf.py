@@ -398,7 +398,7 @@ def build_pdf() -> None:
         ["BAB V", "Audit Korelasi Dataset 1M & Feature Importance Level-3", "Bagian 5"],
         ["BAB VI", "Audit Ledger KostKu, Backtest Nyata, Uji Stress & Paritas 7/7 Edge", "Bagian 6"],
         ["BAB VII", "Verifikasi Produksi End-to-End Live & Keamanan", "Bagian 7"],
-        ["BAB VIII", "Hasil Lengkap Pengujian Otomatis (59/59 Test PASS · Zero Error)", "Bagian 8"],
+        ["BAB VIII", "Hasil Lengkap Pengujian Otomatis (63/63 Test PASS · Zero Error)", "Bagian 8"],
         ["BAB IX", "Keterbatasan Empiris, Asisten AI v3, Multi-Domain, Kesimpulan & Saran", "Bagian 9"],
         ["Daftar Pustaka", "Referensi Ilmiah, Sumber Data Resmi & Tautan Repositori", "Pustaka"],
         ["Lampiran A", "Panduan Reproduksibilitas Kode, API & Verifikasi Otomatis", "Lampiran"],
@@ -424,7 +424,7 @@ def build_pdf() -> None:
     story.append(Paragraph("ABSTRAK", style_h2))
     story.append(
         Paragraph(
-            "Pengelolaan arus kas rumah kost skala menengah menghadapi risiko keterlambatan pembayaran dan penghuni keluar mendadak (<i>skip risk</i>), sementara penagihan yang tidak tepat sasaran dapat menurunkan retensi penghuni. Penelitian ini membangun sistem peringatan dini risiko gagal bayar sewa kost (<i>KostKu Default Risk Pipeline</i>) berbasis <b>42 fitur</b> yang memadukan data kontrak/dunning internal, perilaku IoT kamar (SmartLock dan konsumsi kWh listrik), serta telemetri makroekonomi-pangan Indonesia secara langsung (kurs USD/IDR, IHSG, inflasi CPI, harga pangan Bapanas RI, cuaca Open-Meteo, tarif listrik Permen ESDM 7/2024, dan UMK/UMP 2026 pada 17 kota). Arsitektur utama menggunakan <b>Hierarchical ML 3-Level</b> (<i>XGBoost Env</i> 0,20 dan <i>XGBoost Fin</i> 0,80 via 3-Fold Out-of-Fold menuju <i>Random Forest Meta-Arbitrator</i> serta kalibrasi <i>Platt Sigmoid</i>) yang didistilasi menjadi <i>Tiny-GBDT Edge Surrogate</i> agar berjalan di browser dengan paritas 7/7 tier terhadap API Python. Pada uji <i>holdout</i> 200.000 baris dari total 1.000.000 baris (terjangkar 30.000 data kredit riil UCI dan 2.251 catatan ledger KostKu), model mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, <b>Brier Score 0,0882</b>, dan <b>ECE 0,0249</b>, mengungguli <i>CART</i>, <i>Logistic Regression</i>, dan <i>Flat Random Forest</i> dalam benchmark 8 algoritma (termasuk <i>LightGBM</i> dan <i>HistGradientBoosting</i>). Sistem dilengkapi klasterisasi <b>K-Means (k=4)</b>, <b>Mode Multi-Domain</b> (Sewa Kost, Iuran Rutin SPP/IPL/BPJS, serta Cicilan/Utang Mikro berbasis <i>Debt Service Ratio</i>), <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, 25 kasus serupa K-NN, aturan pohon, dan periksa silang Shapley), <b>Asisten AI v3 Counterfactual Solver</b>, serta telah lolos <b>59/59 pengujian otomatis</b> dan ter-deploy aktif di <i>https://riuph.me/datamining</i>.",
+            "Pengelolaan arus kas rumah kost skala menengah menghadapi risiko keterlambatan pembayaran dan penghuni keluar mendadak (<i>skip risk</i>), sementara penagihan yang tidak tepat sasaran dapat menurunkan retensi penghuni. Penelitian ini membangun sistem peringatan dini risiko gagal bayar sewa kost (<i>KostKu Default Risk Pipeline</i>) berbasis <b>42 fitur</b> yang memadukan data kontrak/dunning internal, perilaku IoT kamar (SmartLock dan konsumsi kWh listrik), serta telemetri makroekonomi-pangan Indonesia secara langsung (kurs USD/IDR, IHSG, inflasi CPI, harga pangan Bapanas RI, cuaca Open-Meteo, tarif listrik Permen ESDM 7/2024, dan UMK/UMP 2026 pada 17 kota). Arsitektur utama menggunakan <b>Hierarchical ML 3-Level</b> (<i>XGBoost Env</i> 0,20 dan <i>XGBoost Fin</i> 0,80 via 3-Fold Out-of-Fold menuju <i>Random Forest Meta-Arbitrator</i> serta kalibrasi <i>Platt Sigmoid</i>) yang didistilasi menjadi <i>Tiny-GBDT Edge Surrogate</i> agar berjalan di browser dengan paritas 7/7 tier terhadap API Python. Pada uji <i>holdout</i> 200.000 baris dari total 1.000.000 baris (terjangkar 30.000 data kredit riil UCI dan 2.251 catatan ledger KostKu), model mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, <b>Brier Score 0,0882</b>, dan <b>ECE 0,0249</b>, mengungguli <i>CART</i>, <i>Logistic Regression</i>, dan <i>Flat Random Forest</i> dalam benchmark 8 algoritma (termasuk <i>LightGBM</i> dan <i>HistGradientBoosting</i>). Sistem dilengkapi klasterisasi <b>K-Means (k=4)</b>, <b>Mode Multi-Domain</b> (Sewa Kost, Iuran Rutin SPP/IPL/BPJS, serta Cicilan/Utang Mikro berbasis <i>Debt Service Ratio</i>), <b>Suite XAI 4-Panel</b> (<i>Seandainya...</i>, 25 kasus serupa K-NN, aturan pohon, dan periksa silang Shapley), <b>Asisten AI v3 Counterfactual Solver</b>, serta telah lolos <b>63/63 pengujian otomatis</b> dan ter-deploy aktif di <i>https://riuph.me/datamining</i>.",
             style_body,
         )
     )
@@ -445,7 +445,7 @@ def build_pdf() -> None:
         ["Cold-Start Fallback (0 DB)", f"Platt Monotonic XGBoost ({cold['feature_count']} fitur) · AUC {cold_m['roc_auc']:.4f} | Precision {cold_m['precision']*100:.2f}% | Recall {cold_m['recall']*100:.2f}%"],
         ["Distilasi Browser Edge", "85 Tree Depth-5 (Full-DB) + 30 Tree Depth-4 (Cold-Start) · 7/7 (100%) Tier Parity vs Python API"],
         ["Deploy Online & Full Code", "Web Live: https://riuph.me/datamining | API: https://api-ml.riuph.me | GitHub: renartacayle/riuph-web & uts_penambangan_data_kostku"],
-        ["Suites Pengujian Otomatis", "59/59 Automated Tests PASS (21 Python API/Security/Chat/Maps + 38 TypeScript/Node across 12 suites, 0 TS errors) · Live E2E HTTP 200"],
+        ["Suites Pengujian Otomatis", "63/63 Automated Tests PASS (21 Python API/Security/Chat/Maps + 42 TypeScript/React UI across 13 suites, 0 TS errors) · Live E2E HTTP 200"],
         ["Sumber Empiris & Ledger", f"30.000 UCI Credit Riil (AUC {uci['hierarchical_metrics']['roc_auc']:.4f}) + {ledger['combined_ledger_records']:,} Ledger KostKu (Rp {ledger['combined_volume_idr']:,}) + {hist['combined_daily_points']:,} Hari Seri 5Y"],
     ]
     story.append(_styled_table(meta_rows, [page_w * 0.28, page_w * 0.72]))
@@ -481,7 +481,7 @@ def build_pdf() -> None:
         ["2. Data Understanding", "fetch_real_sources.py, generate_dataset.py, K-Means (k=4) + PCA 2D", "1M baris (41,07% default), 30k UCI Credit, 2.713 ledger, K-Means Silhouette 0,1778."],
         ["3. Data Preparation", "ml_pipeline.py (SimpleImputer, StandardScaler, OHE, anti-leakage fit_scope=X_train)", "42 input -> 61 engineered features, zero leakage (scaler fit pada 800k train)."],
         ["4. Modeling", "ml_pipeline.py (3-Fold OOF XGBoost Env/Fin -> Meta-RF + Platt + LightGBM/HGB)", "8 benchmark model, monotonic constraints, distilasi 85+30 Tiny-GBDT trees."],
-        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 62/62 automated tests PASS (21 Python + 41 TS/UI), 7/7 Edge parity."],
+        ["5. Evaluation", "test_api_security.py, test_chat_assistant.py, test_maps_and_regions.py, npm test", "ROC-AUC 0,9489, ECE 0,0249, 63/63 automated tests PASS (21 Python + 42 TS/UI), 7/7 Edge parity."],
         ["6. Deployment", "api_server.py (api-ml.riuph.me), DataMiningDashboard.tsx (riuph.me/datamining)", "Cloudflare Pages + systemd tunnel (HTTP 200, p50 371,1 ms / p95 603,6 ms)."],
     ]
     story.append(_styled_table(crispdm_rows, [page_w * 0.21, page_w * 0.40, page_w * 0.39], font_size=6.8))
@@ -1162,14 +1162,14 @@ def build_pdf() -> None:
 
     # BAB VIII: COMPLETE TEST SUITES
     story.append(PageBreak())
-    story.append(Paragraph("BAB VIII<br/>HASIL LENGKAP PENGUJIAN OTOMATIS (59/59 TEST PASS · ZERO ERROR)", style_h2))
+    story.append(Paragraph("BAB VIII<br/>HASIL LENGKAP PENGUJIAN OTOMATIS (63/63 TEST PASS · ZERO ERROR)", style_h2))
     exec_rows = [
         ["Lapis Pengujian", "Perintah / Berkas Uji", "Total Kasus", "Durasi / Hasil"],
         ["Backend Python Maps & Auth", "python3 test_maps_and_regions.py", "4 / 4 PASS", "0.020s · OK (0 fail)"],
         ["Backend Python API Security", "python3 test_api_security.py", "4 / 4 PASS", "OK (0 fail)"],
         ["Backend Python AI Chat v3", "python3 test_chat_assistant.py", "13 / 13 PASS", "OK (Counterfactual + Multi-Turn + ECE)"],
         ["TypeScript Static Type-Check", "npx tsc --noEmit (riuph-web)", "Full Codebase", "Exit 0 · 0 type error"],
-        ["Edge Engine, XAI, Chat & React UI", "npm test (node --test + esbuild SSR)", "41 / 41 PASS (13 Suites)", "38 Engine/XAI/Chat + 3 React UI · 0 fail"],
+        ["Edge Engine, XAI, Chat & React UI", "npm test (node --test + esbuild SSR)", "42 / 42 PASS (13 Suites)", "38 Engine/XAI/Chat + 4 React UI · 0 fail"],
         ["Vite Production Code-Splitting", "npm run build (manualChunks + React.lazy)", "8 Chunks JS", "Semua chunk < 280 kB (0 warning)"],
         ["Production Cloudflare E2E & Auth Guard", "curl https://riuph.me/* & https://api-ml.riuph.me/*", "10 / 10 Endpoint Verified", "HTTP 200 OK · Auth Guard HTTP 401"],
     ]
@@ -1201,7 +1201,7 @@ def build_pdf() -> None:
     story.append(Spacer(1, 4))
 
     ts_test_rows = [
-        ["Suite", "Test Case Terverifikasi (41 Kasus across 13 Suites)", "Durasi", "Hasil"],
+        ["Suite", "Test Case Terverifikasi (42 Kasus across 13 Suites)", "Durasi", "Hasil"],
         ["1. formatIdr", "Format Rupiah awalan Rp + pemisah titik ribuan yang konsisten", "31.2ms", "PASS"],
         ["2. predictEdgeCalibrated (4 uji)", "(a) Skor aman < berisiko tinggi; (b) Tarif PLN Permen ESDM 7/2024 & grace period dunning; (c) Non-Kost & Cold-Start 0-histori; (d) Pruning kolinearitas Ridge + audit Backtest DB", "5.4ms", "PASS (4/4)"],
         ["3. parseAndEvaluateCsv (3 uji)", "(a) Evaluasi 36 kolom kanonik CSV dengan label Payment_Status; (b) Pelacakan skippedRows & clamp angka negatif; (c) Validasi error kolom hilang & ekspor katalog 36 fitur", "4.3ms", "PASS (3/3)"],
@@ -1214,9 +1214,9 @@ def build_pdf() -> None:
         ["10. Gmaps URL Parser & Hub Resolver (3 uji)", "(a) Parsing @lat,lng, ?q=, !3d!4d, & koordinat mentah; (b) Resolusi preset UMK & Bapanas terdekat; (c) Filter jarak Haversine properti KostKu nyata", "2.1ms", "PASS (3/3)"],
         ["11. Lecturer XAI Helpers (1 suite)", "Counterfactual What-Ifs, 25 kasus terdekat K-NN, aturan pohon Tiny-GBDT paling sering dilewati, & cross-check Shapley", "6.6ms", "PASS"],
         ["12. Grounded RAG + Chat v3 (9 uji)", "30-intent Grounded RAG, Live Edge What-If, Head-to-Head A vs B, Counterfactual Solver (max_rent/min_income/min_deposit), multi-turn modifiers, apply_payload, & ECE/8-model", "96.3ms", "PASS (9/9)"],
-        ["13. React UI Components SSR (3 uji)", "Render SSR LecturerXaiExplainabilitySuite (4 panel XAI + Macro Shock + ICE/PDP), ThresholdCostBenefitCard (Elkan 2001), & UasPresenterBar (5 langkah)", "53.9ms", "PASS (3/3)"],
+        ["13. React UI Components SSR (4 uji)", "Render SSR LecturerXaiExplainabilitySuite, ThresholdCostBenefitCard, UasPresenterBar, & DataminingFooterCitations (11 link DOI/arXiv + ringkasan)", "55.0ms", "PASS (4/4)"],
     ]
-    story.append(Paragraph("8.3 Rincian 13 Suite & 41 Kasus Uji TypeScript/Edge & React UI (dataminingEngine, InputHelpers, projectAssistant & dataminingComponents)", style_h3))
+    story.append(Paragraph("8.3 Rincian 13 Suite & 42 Kasus Uji TypeScript/Edge & React UI (dataminingEngine, InputHelpers, projectAssistant & dataminingComponents)", style_h3))
     story.append(_styled_table(ts_test_rows, [page_w * 0.23, page_w * 0.57, page_w * 0.08, page_w * 0.12], font_size=7.0))
     story.append(Spacer(1, 5))
 
@@ -1246,7 +1246,7 @@ def build_pdf() -> None:
             "<b>9.2 Kesimpulan (Menjawab Seluruh Rumusan Masalah BAB I):</b> "
             "(1) Pemodelan risiko multi-sumber dengan <b>42 input</b> (internal kontrak/dunning, perilaku IoT SmartLock/kWh, dan telemetri live Bapanas/FX/IHSG/CPI/Open-Meteo) yang diolah menjadi <b>61 fitur</b> oleh arsitektur <b>Hierarchical XGBoost (Env 0,20 + Fin 0,80) -&gt; Meta-RF + Platt Sigmoid</b> terbukti mencapai <b>ROC-AUC 0,9489</b>, <b>PR-AUC 0,9386</b>, <b>Precision 93,64%</b>, dan <b>ECE 0,0249</b> pada 200.000 baris holdout, sekaligus menekan alarm palsu (<i>False Positive</i>) sebesar <b>-57,6% s/d -79,6%</b> dibanding model tunggal (<i>Single AI</i>) dan tergeneralisasi ke Mode Multi-Domain (Iuran SPP/IPL &amp; Cicilan DSR); "
             "(2) Masalah <i>zero-history trap</i> teratasi melalui <i>Dual-Mode Router</i> ke model <i>Cold-Start Platt Monotonic XGBoost</i> (31 fitur, <b>ROC-AUC 0,8269 · Precision 84,53%</b>); dan "
-            "(3) Distilasi ke <i>Tiny-GBDT Edge Surrogate</i> (85 + 30 tree) mencapai <b>7/7 (100%) Tier Parity</b> terhadap API Python, lolos <b>59/59 pengujian otomatis</b>, dan melayani produksi di <i>riuph.me/datamining</i> serta <i>api-ml.riuph.me</i> dengan latensi median <b>371,1 ms</b> (p95 <b>603,6 ms</b>).",
+            "(3) Distilasi ke <i>Tiny-GBDT Edge Surrogate</i> (85 + 30 tree) mencapai <b>7/7 (100%) Tier Parity</b> terhadap API Python, lolos <b>63/63 pengujian otomatis</b>, dan melayani produksi di <i>riuph.me/datamining</i> serta <i>api-ml.riuph.me</i> dengan latensi median <b>371,1 ms</b> (p95 <b>603,6 ms</b>).",
             style_body,
         )
     )
